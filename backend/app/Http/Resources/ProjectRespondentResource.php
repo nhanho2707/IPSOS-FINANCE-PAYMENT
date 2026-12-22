@@ -41,7 +41,10 @@ class ProjectRespondentResource extends JsonResource
             'environment' => $this->currentEnvironment(),
             'token' => $this->getToken($this->id),
             'channel' => $this->channel,
-            'price_level' =>$this->project->getPriceForProvince($this->province_id, $this->price_level)
+            'delivery_method' => $this->delivery_method,
+            'can_show_qr' => $this->canShowVoucherQr(),
+            // A province without prices must not take the whole list down.
+            'price_level' => rescue(fn () => $this->giftAmount(), 0, false)
         ];
     }
 

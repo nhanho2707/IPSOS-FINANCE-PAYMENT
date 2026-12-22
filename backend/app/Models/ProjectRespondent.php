@@ -43,9 +43,22 @@ class ProjectRespondent extends Model
     const ERROR_MOBILE_NETWORK_NOT_SUPPORTED =            'Dịch vụ hiện không hỗ trợ đối với số điện thoại thuộc nhà mạng này.';
     const ERROR_GIFT_ALREADY_DELIVERED =                  'Đáp viên đã nhận quà qua %s trước đó, hệ thống không gửi thêm quà.';
 
+    const ERROR_EMAIL_REQUIRED =                          'Chưa có địa chỉ email để gửi quà.';
+    const ERROR_EMAIL_NOT_CONFIGURED =                    'Hệ thống chưa cấu hình gửi email nên chưa mua quà. Vui lòng liên hệ Admin.';
+    const ERROR_EMAIL_SEND_FAILED =                       'Đã mua quà nhưng gửi email không thành công.';
+
     // The survey scripts read 501–503 as "gift already recorded" and let the interviewer finish,
     // so a second request after a gift went out through the other provider answers in that range.
     const CODE_GIFT_ALREADY_DELIVERED = 502;
+
+    const DELIVERY_SMS = 'sms';
+    const DELIVERY_QR = 'qr';
+    const DELIVERY_EMAIL = 'email';
+    const DELIVERY_METHODS = [self::DELIVERY_SMS, self::DELIVERY_QR, self::DELIVERY_EMAIL];
+
+    // Both providers sell multiples of 10,000 VND. The maximum is there to catch a mistyped amount in an import file.
+    const GIFT_AMOUNT_STEP = 10_000;
+    const GIFT_AMOUNT_MAX = 5_000_000;
 
     protected $table = "project_respondents";
 
@@ -66,6 +79,7 @@ class ProjectRespondent extends Model
         'service_code',
         'reject_message',
         'price_level',
+        'gift_amount',
         'channel',
         'status',
         'environment',
@@ -113,10 +127,14 @@ class ProjectRespondent extends Model
     /**
      * The single rule for live versus test, used when respondents are imported or created from an
      * interview link and again when a gift is sent.
+     *
+     * With $codesOptional (imported with an amount of their own) an empty code is not held against them, because
+     * those files have no interviewer or location; a code that is given still counts.
      */
-    public static function environmentFor(?string $projectStatus, ?string $employeeCode, ?string $locationId): string
+    public static function environmentFor(?string $projectStatus, ?string $employeeCode, ?string $locationId, bool $codesOptional = false): string
     {
-        $isFieldCode = fn (?string $code) => in_array(substr(strtolower((string) $code), 0, 2), self::FIELD_CODE_PREFIXES, true);
+        $isFieldCode = fn (?string $code) => ($codesOptional && blank($code))
+            || in_array(substr(strtolower((string) $code), 0, 2), self::FIELD_CODE_PREFIXES, true);
 
         if (in_array($projectStatus, [Project::STATUS_IN_COMING, Project::STATUS_ON_HOLD], true)) {
             return self::ENVIRONMENT_TEST;
@@ -140,7 +158,7 @@ class ProjectRespondent extends Model
      */
     public function currentEnvironment(): string
     {
-        return self::environmentFor($this->project?->projectDetails?->status, $this->employee?->employee_id, $this->location_id);
+        return self::environmentFor($this->project?->projectDetails?->status, $this->employee?->employee_id, $this->location_id, $this->gift_amount !== null);
     }
 
     public function syncEnvironment(): string
@@ -252,6 +270,33 @@ class ProjectRespondent extends Model
     public function createVinnetTransactions(array $data)
     {
         return $this->vinnetTransactions()->create($data);
+    }
+
+    /**
+     * The gift in VND: the amount it was imported with, otherwise the project's price for the province and level.
+     */
+    public function giftAmount(): int
+    {
+        return $this->gift_amount !== null
+            ? (int) $this->gift_amount
+            : $this->project->getPriceForProvince($this->province_id, $this->price_level);
+    }
+
+    public function vouchersWithLink()
+    {
+        return $this->gotitVoucherTransactions()
+            ->where('voucher_status', ProjectGotItVoucherTransaction::STATUS_VOUCHER_SUCCESS)
+            ->where(fn ($voucher) => $voucher->whereNotNull('voucher_link')->orWhereNotNull('voucher_link_group'));
+    }
+
+    /**
+     * Staff can show the voucher as a QR code when it is meant to be handed over that way, or when it was bought
+     * but never reached the respondent.
+     */
+    public function canShowVoucherQr(): bool
+    {
+        return ($this->delivery_method === self::DELIVERY_QR || $this->status !== self::STATUS_RESPONDENT_GIFT_RECEIVED)
+            && ($this->vouchers_with_link_exists ?? $this->vouchersWithLink()->exists());
     }
 
     public static function findByInterviewURL(Project $project, $interviewURL): self

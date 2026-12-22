@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { GiftStatus, GiftStatusCounts, OfflineGiftBulkSendResult, OfflineGiftSendResult, OfflineProjectRespondentData, OfflineProjectRespondentImportPayload, OfflineImportResult } from "../config/OfflineProjectRespondentFieldsConfig";
+import { GiftStatus, GiftStatusCounts, OfflineGiftBulkSendResult, OfflineGiftSendResult, OfflineProjectRespondentData, OfflineProjectRespondentImportPayload, OfflineImportResult, VoucherQr } from "../config/OfflineProjectRespondentFieldsConfig";
 import { ApiConfig } from "../config/ApiConfig";
 import axios from "axios";
 import { getServiceCode } from "../utils/VinnetFunctions";
 import i18n from "../i18n/i18n";
 import { DEFAULT_ROWS_PER_PAGE } from "../config/ColumnConfig";
+import { formatMoney, formatNumber } from "../utils/format";
 
 interface ImportErrorDetail {
     row: number,
@@ -57,11 +58,13 @@ const formatImportErrors = (data: ImportErrorResponse | undefined): string => {
 
     const invalidRows = new Set(Object.values(grouped).flat()).size;
 
-    const lines = Object.entries(grouped).map(([type, rows]) =>
-        rows.length ? `❌ ${type}: ${rows.length} row(s) (${formatRowList(rows)})` : `❌ ${type}`
-    );
+    const lines = Object.entries(grouped).map(([type, rows]) => {
+        // A check added to the backend later is still shown, by its code.
+        const reason = i18n.t(`gifts.importErrors.${type}` as "gifts.importErrors.DUPLICATE", { defaultValue: type });
+        return rows.length ? i18n.t("gifts.importErrors.line", { reason, rows: formatRowList(rows) }) : reason;
+    });
 
-    return [`There are ${invalidRows} invalid rows.`, "", ...lines].join("\n");
+    return [i18n.t("gifts.importErrors.title", { count: invalidRows, n: formatNumber(invalidRows) }), "", ...lines].join("\n");
 };
 
 // 900: gift sent, 996: test environment (marked as received without calling the provider).
@@ -154,12 +157,13 @@ export function useOfflineProjectRespondents(projectId: number) {
                 imported: response.data.imported_count ?? payload.length,
                 live: response.data.live_count ?? response.data.imported_count ?? payload.length,
                 test: response.data.test_count ?? 0,
+                totalAmount: response.data.total_amount ?? 0,
                 projectStatus: response.data.project_status ?? null,
             };
 
             // With test respondents the page shows a warning that explains them instead of this message.
             if (result.test === 0) {
-                setMessage(`Imported ${result.imported} respondents.`);
+                setMessage(i18n.t("gifts.importResult.done", { count: result.imported, n: formatNumber(result.imported), amount: formatMoney(result.totalAmount) }));
             }
 
             return result;
@@ -217,7 +221,7 @@ export function useOfflineProjectRespondents(projectId: number) {
                     service_code: getServiceCode(data.phone_number),
                     phone_number: data.phone_number,
                     provider: data.channel,
-                    delivery_method: "sms",
+                    delivery_method: data.delivery_method ?? "sms",
                     mode: "offline"
                 }, {
                     headers: {
@@ -242,6 +246,17 @@ export function useOfflineProjectRespondents(projectId: number) {
             };
         }
     }, []);
+
+    const fetchVoucherQr = useCallback(async (respondentId: number): Promise<VoucherQr> => {
+        const url = ApiConfig.project.voucherQr.replace("{projectId}", projectId.toString()).replace("{projectRespondentId}", respondentId.toString());
+
+        try {
+            const response = await axios.get<{ data: VoucherQr }>(url, { headers: { "Authorization": `Bearer ${localStorage.getItem("authToken")}` } });
+            return response.data.data;
+        } catch (error) {
+            throw new Error((axios.isAxiosError(error) && error.response?.data?.message) || i18n.t("gifts.qr.loadFailed"));
+        }
+    }, [projectId]);
 
     const offlineTransactionSending = useCallback(async (project_id: number, data: OfflineProjectRespondentData) => {
         setLoading(false);
@@ -337,6 +352,7 @@ export function useOfflineProjectRespondents(projectId: number) {
         fetchAllPendingProjectRespondents,
         importOfflineProjectRespondents,
         removeProjectRespondent,
+        fetchVoucherQr,
         page,
         rowsPerPage,
         searchTerm,

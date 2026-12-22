@@ -323,8 +323,8 @@ class TransactionController extends Controller
                     })
                     ->leftJoin('project_gotit_voucher_transactions as pgt', 'pr.id', '=', 'pgt.project_respondent_id')
                     ->join('projects as p', 'p.id', '=', 'pr.project_id')
-                    ->join('provinces', 'provinces.id', '=', 'pr.province_id')
-                    ->join('employees', 'employees.id', '=', 'pr.employee_id')
+                    ->leftJoin('provinces', 'provinces.id', '=', 'pr.province_id')
+                    ->leftJoin('employees', 'employees.id', '=', 'pr.employee_id')
                     ->select(
                         DB::raw('MONTH(COALESCE(pvt.created_at, pgt.created_at)) as `month`'),
                         DB::raw('COALESCE(pvt.vinnet_payservice_requuid, pgt.transaction_ref_id) AS transaction_id'),

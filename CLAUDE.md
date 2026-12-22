@@ -140,7 +140,7 @@ const [actionState, setActionState] = useState<ActionState>({
 - Server state uses plain Axios inside hooks (not React Query), following the existing `ActionState` pattern.
 
 ### Testing
-- `frontend/e2e/*.spec.ts` (`app.spec.ts`, plus `quotation.spec.ts` and `notifications.spec.ts`) drive the real UI against `e2e/support/mockApi.ts` with a fixed clock. A test fails on any console error, so React/MUI warnings about props, keys or nesting count as failures.
+- `frontend/e2e/*.spec.ts` (`app.spec.ts`, plus `quotation.spec.ts`, `notifications.spec.ts` and `gifts.spec.ts`) drive the real UI against `e2e/support/mockApi.ts` with a fixed clock. A test fails on any console error, so React/MUI warnings about props, keys or nesting count as failures.
 - When a page calls a new endpoint, add its response to `mockApi.ts`. When you add a page or change a flow, extend the matching spec and `capture()` the screen.
 - CI (`.github/workflows/frontend.yml`) runs lint, build and e2e on every PR that touches `frontend/`; these must pass. It also screenshots the base branch and the PR and compares them; changes show up as a warning, with before/after images in the `visual-diff` artifact.
 
@@ -193,8 +193,15 @@ const [actionState, setActionState] = useState<ActionState>({
 ## Working with External Payment Providers
 
 ### Live and test respondents
-- `ProjectRespondent::environmentFor()` is the only rule: test while the project is Upcoming (`in coming`) or On hold, or when the interviewer code (In field) or location code does not start with HN, SG, DN, CT or MA.
+- `ProjectRespondent::environmentFor()` is the only rule: test while the project is Upcoming (`in coming`) or On hold, or when the interviewer code (In field) or location code does not start with HN, SG, DN, CT or MA. Respondents imported with an amount of their own (`gift_amount`) may leave those codes empty; then only the project status counts.
 - A test respondent's gift is marked as received without calling Vinnet or GotIt. The stored `environment` is re-checked against the current project with `syncEnvironment()` when a gift is sent, and the Gifts page shows a Test chip.
+
+### Gifts sent from the web (Gifts page)
+- An import row needs `PhoneNumber`, `Amount` (VND) and `Channel`; `DeliveryMethod` is `sms` when empty. `ImportProjectRespondentsRequest` cleans and checks the rows, `OfflineRespondentImportService` compares them with the project and stores them. Empty ids are numbered `GIFT-0001`, `GIFT-0002`... per project.
+- The amount goes to `project_respondents.gift_amount` and replaces the price table. Always read a gift's value with `ProjectRespondent::giftAmount()`. Files with a `PriceLevel` such as `main` still work and then need province, interviewer and location.
+- `employee_id`, `province_id` and `location_id` can be null, so reports must `leftJoin` employees and provinces; an inner join drops paid gifts.
+- Delivery (`delivery_method`): `sms`; `email` (`RespondentGiftMail`, sent in the request); `qr`, where staff open the code on the Gifts page (GotIt only on this page, Vinnet has no link). Email is refused before anything is bought when there is no address or `MAIL_MAILER` is `log`: that mailer would write the voucher into the log.
+- `voucher-qr` (Admin) returns the link and its QR code for one respondent, when the gift is meant for QR or was bought but never delivered. The code is made on our server; never send a voucher link to an outside QR service.
 
 ### Interview and gift statistics
 - `TransactionStatisticsService` feeds the Statistics page of a project and the Analysis tab of Finance (project id 0 = all projects, Admin and Finance only). The summary, the interview list and the Excel export read the same rows, so change the rule in one place.

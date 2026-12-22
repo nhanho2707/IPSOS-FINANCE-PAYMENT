@@ -116,6 +116,7 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::delete('/projects/{projectId}/employees/{employeeId}/destroy', [ProjectController::class, 'bulkRemoveEmployee']);
             Route::post('/projects/{projectId}/offline/respondents/store', [ProjectRespondentController::class, 'bulkImportOfflineProjectRespondents'])->middleware('extendExecutionTime');
             Route::get('/projects/{projectId}/offline/respondents/show', [ProjectRespondentController::class, 'show']);
+            Route::get('/projects/{projectId}/offline/respondents/{projectRespondentId}/voucher-qr', [ProjectRespondentController::class, 'voucherQr']);
             Route::delete('/projects/{projectId}/offline/respondents/{projectRespondentId}/destroy', [ProjectRespondentController::class, 'bulkRemoveProjectRespondent']);
             Route::post('/projects/{projectId}/offline/respondents/{projectRespondentId}/transaction', [GotItController::class, 'perform_offline_transaction']);
         });

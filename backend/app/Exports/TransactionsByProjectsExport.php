@@ -67,8 +67,8 @@ class TransactionsByProjectsExport extends StreamedXlsxExport
         return DB::table('project_respondents as pr')
                     ->leftJoin('projects as p', 'p.id', '=', 'pr.project_id')
                     ->join('project_details as pd', 'pd.project_id', '=', 'p.id')
-                    ->join('provinces as pv', 'pv.id', '=', 'pr.province_id')
-                    ->join('employees as emp', 'emp.id', '=', 'pr.employee_id')
+                    ->leftJoin('provinces as pv', 'pv.id', '=', 'pr.province_id')
+                    ->leftJoin('employees as emp', 'emp.id', '=', 'pr.employee_id')
                     ->leftJoinSub($vinnetTransactions, 'vt', function($join){
                         $join->on('vt.project_respondent_id', '=', 'pr.id');
                     })

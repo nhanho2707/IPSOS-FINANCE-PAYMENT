@@ -61,6 +61,8 @@ export const respondents = Array.from({ length: 10 }, (_, i) => ({
     token: "tk",
     price_level: [50000, 100000, 50000, 200000, 100000][i % 5],
     channel: i % 3 === 0 ? "gotit" : "vinnet",
+    delivery_method: ["qr", "sms", "sms", "email", "sms", "sms", "qr", "sms", "sms", "sms"][i],
+    can_show_qr: false,
 }));
 
 const FULL_NAMES = ["Nguyễn Văn An", "Nguyễn Thị Bình", "Nguyễn Minh Châu", "Nguyễn Văn Dũng", "Nguyễn Thu Giang", "Nguyễn Thị Hà", "Nguyễn Đăng Khoa", "Nguyễn Mỹ Linh", "Nguyễn Quang Minh", "Nguyễn Bảo Ngọc"];

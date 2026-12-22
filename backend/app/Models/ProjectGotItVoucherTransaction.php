@@ -51,6 +51,12 @@ class ProjectGotItVoucherTransaction extends Model
         'invoice_date'
     ];
 
+    // A gift made up of several vouchers has one link for the whole group.
+    public function giftLink(): ?string
+    {
+        return $this->voucher_link_group ?? $this->voucher_link;
+    }
+
     public function respondent()
     {
         return $this->belongsTo(ProjectRespondent::class, 'project_respondent_id');

@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 use GuzzleHttp\Client;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\HttpFoundation\Response;
+use App\Http\Controllers\Concerns\SendsGiftByEmail;
+use App\Mail\RespondentGiftMail;
 use App\Models\Project;
 use App\Models\Employee;
 use App\Models\ProjectVinnetTransaction;
@@ -32,6 +34,8 @@ use App\Services\APICMCObject;
 
 class VinnetController extends Controller
 {
+    use SendsGiftByEmail;
+
     /** 
      * Get the merchant information
      * 
@@ -122,7 +126,7 @@ class VinnetController extends Controller
 
             //Tìm thông tin dự án đã được set up giá dựa trên dữ liệu từ Interview URL
             try {
-                $price = $project->getPriceForProvince($projectRespondent->province_id, $projectRespondent->price_level);
+                $price = $projectRespondent->giftAmount();
             } catch(\Exception $e){
 
                 Log::error($e->getMessage());
@@ -164,6 +168,10 @@ class VinnetController extends Controller
             }
 
             Log::info('Environment: Live');
+
+            if($refusal = $this->refuseUnlessEmailCanBeSent($projectRespondent, $deliveryMethod, $validatedRequest['email'] ?? null)){
+                return $refusal;
+            }
 
             // Stops a double click, or a GotIt request for the same respondent, from buying twice.
             $lock = $projectRespondent->giftLock();
@@ -241,6 +249,8 @@ class VinnetController extends Controller
      */
     private function dispatch_vinnet_cards(VinnetService $vinnetService, ProjectRespondent $projectRespondent, $tokenRecord, int $price, string $serviceCode, string $phoneNumber, ?string $deliveryMethod)
     {
+        $emailUndelivered = $deliveryMethod === 'email' && $projectRespondent->status === ProjectRespondent::STATUS_RESPONDENT_GIFT_NOT_RECEIVED;
+
         $temporaryErrorResponse = function () use ($projectRespondent) {
             $projectRespondent->updateStatus(ProjectRespondent::STATUS_RESPONDENT_GIFT_TEMPORARY_ERROR);
 
@@ -501,7 +511,7 @@ class VinnetController extends Controller
         $payServiceUuid = $payServiceUuid ?? optional($verifiedTransactions->last())->vinnet_payservice_requuid;
 
         // Every card was already delivered by an earlier request; nothing new to send.
-        if(!$newlyVerified){
+        if(!$newlyVerified && !$emailUndelivered){
             return response()->json([
                 'status_code' => 900,
                 'transaction_id' => $payServiceUuid,
@@ -575,6 +585,16 @@ class VinnetController extends Controller
                     'error' => SMSStatus::ERROR
                 ], 400);
             }
+        }
+
+        if($deliveryMethod === 'email')
+        {
+            return $this->sendGiftByEmail($projectRespondent, new RespondentGiftMail($price, cards: $verifiedTransactions->map(fn ($card) => [
+                'value' => intval($card->total_amt),
+                'code' => $card->card_pin_code,
+                'serial' => $card->card_serial_no,
+                'expiry' => $card->card_expiry_date,
+            ])->values()->all()), $payServiceUuid);
         }
 
         $projectRespondent->updateStatus(ProjectRespondent::STATUS_RESPONDENT_GIFT_RECEIVED);

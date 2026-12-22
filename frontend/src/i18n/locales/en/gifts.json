@@ -32,7 +32,9 @@
         "title_other": "Imported {{n}} respondents: {{live}} live, {{test}} test",
         "testNote": "Sending a gift to a test respondent marks it as received without paying it.",
         "projectIs": "This project is <b>{{status}}</b>, so every respondent counts as a test until it is In field.",
-        "rule": "A respondent is a test while the project is Upcoming or On hold, or when its interviewer code (once In field) or location code does not start with HN, SG, DN, CT or MA. This is checked again when each gift is sent, so respondents with valid codes are paid once the project is In field."
+        "rule": "A respondent is a test while the project is Upcoming or On hold, or when its interviewer code (once In field) or location code does not start with HN, SG, DN, CT or MA. This is checked again when each gift is sent, so respondents with valid codes are paid once the project is In field. Respondents imported with an amount in VND may leave both codes empty; then only the project status counts.",
+        "done_one": "Imported {{n}} respondent, {{amount}} in gifts. Nothing is sent until you select them and send.",
+        "done_other": "Imported {{n}} respondents, {{amount}} in gifts. Nothing is sent until you select them and send."
     },
     "remove": {
         "title": "Remove respondent",
@@ -52,8 +54,8 @@
         "title": "Send gifts",
         "confirm_one": "Send {{n}} gift",
         "confirm_other": "Send {{n}} gifts",
-        "message_one": "Send gifts to the {{n}} selected respondent? Each gift is charged to the provider account as it is sent.",
-        "message_other": "Send gifts to the {{n}} selected respondents? Each gift is charged to the provider account as it is sent.",
+        "message_one": "Send gifts worth {{amount}} to the {{n}} selected respondent? Each gift is charged to the provider account as it is sent.",
+        "message_other": "Send gifts worth {{amount}} to the {{n}} selected respondents? Each gift is charged to the provider account as it is sent.",
         "one": "Send gift",
         "bulk": "Send gifts",
         "stop": "Stop",
@@ -95,10 +97,57 @@
         "nothingMatches": "Nothing matches “{{term}}”.",
         "nothingMatchesIn": "Nothing matches “{{term}}” in {{status}} gifts.",
         "noneTitle": "No respondents yet",
-        "noneDescription": "Import the respondent list (InstanceID, Shell_ChainID, PhoneNumber, Channel…) to start sending gifts."
+        "noneDescription": "Import a file with PhoneNumber, Amount, Channel and DeliveryMethod to start sending gifts."
     },
     "errors": {
         "importFailed": "Import failed.",
         "load": "Failed to fetch respondents"
+    },
+    "delivery": {
+        "sms": "by SMS",
+        "qr": "by QR code",
+        "email": "by email"
+    },
+    "qr": {
+        "show": "QR code",
+        "title": "Voucher QR code",
+        "alt": "QR code of the voucher link",
+        "expires": "Valid until {{date}}",
+        "note": "Whoever scans this code can use the voucher. Show it only to the respondent it belongs to.",
+        "copy": "Copy link",
+        "copied": "Voucher link copied.",
+        "copyFailed": "Could not copy the link.",
+        "download": "Download",
+        "loadFailed": "Could not load the voucher."
+    },
+    "sample": {
+        "button": "Sample file",
+        "phone": "Required. Phone number that gets the gift, e.g. 0903412887. A first 0 dropped by Excel is put back.",
+        "amount": "Required. Value of the gift in VND, a multiple of 10,000 up to 5,000,000, e.g. 100000.",
+        "channel": "Required. gotit or vinnet.",
+        "delivery": "sms, qr or email; sms when empty. qr only works with gotit.",
+        "email": "Only needed for delivery by email.",
+        "optional": "Optional columns: InstanceID, Shell_ChainID, SamplePoint, Province, InterviewerID, RespondentPhoneNumber. Empty ids are numbered automatically."
+    },
+    "importErrors": {
+        "title_one": "Nothing was imported: {{n}} row needs to be corrected.",
+        "title_other": "Nothing was imported: {{n}} rows need to be corrected.",
+        "line": "• {{reason}}: row {{rows}}",
+        "DUPLICATE_IN_FILE": "The same InstanceID is in the file twice",
+        "DUPLICATE": "The respondent was already imported",
+        "DUPLICATE_PHONE_NUMBER_IN_FILE": "The same phone number is in the file twice",
+        "DUPLICATE_PHONE_NUMBER": "The phone number is already in this project",
+        "PROVINCE_NOT_FOUND": "Unknown province",
+        "EMPLOYEE_NOT_FOUND": "Unknown interviewer",
+        "PRICE_LEVEL_NEEDS_FIELD_CODES": "A price level (main, booster…) needs Province, InterviewerID and SamplePoint; or enter an amount in VND",
+        "QR_NEEDS_GOTIT": "QR codes only work with gotit",
+        "EMAIL_REQUIRED": "Delivery by email needs an email address",
+        "EMAIL_NOT_CONFIGURED": "Sending email is not set up on the server yet",
+        "PHONE_NUMBER_INVALID": "Invalid phone number",
+        "GIFT_AMOUNT_INVALID": "The amount must be a multiple of 10,000 VND, up to 5,000,000",
+        "PRICE_LEVEL_INVALID": "The amount is not a number in VND",
+        "CHANNEL_INVALID": "Channel must be gotit or vinnet",
+        "DELIVERY_METHOD_INVALID": "DeliveryMethod must be sms, qr or email",
+        "EMAIL_INVALID": "Invalid email address"
     }
 }

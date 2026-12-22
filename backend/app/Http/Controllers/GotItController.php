@@ -24,10 +24,13 @@ use App\Services\ENVObject;
 use App\Services\APICMCObject;
 use App\Http\Requests\TransactionRequest;
 use App\Http\Requests\CheckTransactionRequest;
-use App\Mail\GotitNotificationMail;
+use App\Http\Controllers\Concerns\SendsGiftByEmail;
+use App\Mail\RespondentGiftMail;
 
 class GotItController extends Controller
 {
+    use SendsGiftByEmail;
+
     public function get_categories(Request $request)
     {
         try{
@@ -111,7 +114,7 @@ class GotItController extends Controller
 
             //Tìm thông tin dự án đã được set up giá dựa trên dữ liệu từ Interview URL
             try {
-                $price = $project->getPriceForProvince($projectRespondent->province_id, $projectRespondent->price_level);
+                $price = $projectRespondent->giftAmount();
             } catch(\Exception $e){
 
                 Log::error($e->getMessage());
@@ -153,6 +156,10 @@ class GotItController extends Controller
             }
 
             Log::info('Live Environment:');
+
+            if($refusal = $this->refuseUnlessEmailCanBeSent($projectRespondent, $deliveryMethod, $validatedRequest['email'] ?? null)){
+                return $refusal;
+            }
 
             // Stops a double click, or a Vinnet request for the same respondent, from buying twice.
             $lock = $projectRespondent->giftLock();
@@ -196,6 +203,8 @@ class GotItController extends Controller
     
     private function dispatch_gotit_voucher(ProjectRespondent $projectRespondent, Project $project, $price, string $phoneNumber, ?string $serviceCode, ?string $serviceType, ?string $provider, ?string $deliveryMethod)
     {
+        $emailUndelivered = $deliveryMethod === 'email' && $projectRespondent->status === ProjectRespondent::STATUS_RESPONDENT_GIFT_NOT_RECEIVED;
+
         // Re-opening an interview after the gift went out through the other provider must neither buy a
         // second gift nor overwrite the channel the gift was recorded under.
         $deliveredChannel = $projectRespondent->deliveredGiftChannel();
@@ -291,7 +300,7 @@ class GotItController extends Controller
         }
 
         Log::info('Call API GotIt');
-        $apiObject = new APIObject();
+        $apiObject = app(APIObject::class);
 
         $continueTransacton = false;
 
@@ -586,6 +595,15 @@ class GotItController extends Controller
                     'error' => SMSStatus::ERROR . ' [' . $responseSMSData['statusDescription'] . ']',
                 ], 400);
             }
+        }
+
+        if($deliveryMethod === 'email' && ($continueTransacton || $emailUndelivered))
+        {
+            return $this->sendGiftByEmail($projectRespondent, new RespondentGiftMail(
+                intval($price),
+                $voucherTransaction->giftLink(),
+                $voucherTransaction->voucher_expired_date,
+            ), $transactionRefId);
         }
 
         $projectRespondent->updateStatus(ProjectRespondent::STATUS_RESPONDENT_GIFT_RECEIVED);

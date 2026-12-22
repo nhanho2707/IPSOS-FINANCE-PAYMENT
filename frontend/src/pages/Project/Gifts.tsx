@@ -1,10 +1,11 @@
 import { Alert, AlertTitle, Box, Button, Checkbox, Stack, Tooltip, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
-import { GiftStatus, OFFLINE_RESPONDENT_IMPORT_COLUMNS, OfflineGiftBulkSendResult, OfflineImportResult, OfflineProjectRespondentData, OfflineProjectRespondentImportData, toImportRow } from "../../config/OfflineProjectRespondentFieldsConfig";
+import { GiftStatus, IMPORT_SAMPLE_HEADERS, missingImportColumns, OfflineGiftBulkSendResult, OfflineImportResult, OfflineProjectRespondentData, toImportRows } from "../../config/OfflineProjectRespondentFieldsConfig";
 import { ColumnFormat } from "../../config/ColumnConfig";
 import ResourceTable from "../../components/Table/ResourceTable";
 import CellStack from "../../components/Table/CellStack";
 import ProviderBadge from "../../components/ProviderBadge";
+import VoucherQrDialog from "../../components/Gifts/VoucherQrDialog";
 import RowActions from "../../components/Table/RowActions";
 import BulkActionBar from "../../components/Table/BulkActionBar";
 import EmptyState from "../../components/EmptyState";
@@ -14,7 +15,7 @@ import ConfirmDialog from "../../components/Dialogs/ConfirmDialog";
 import useDialog from "../../hook/useDialog";
 import { useProjectContext } from "../../hook/useProjectContext";
 import { MAX_CONSECUTIVE_GIFT_FAILURES, useOfflineProjectRespondents } from "../../hook/useOfflineProjectRespondents";
-import { DeleteOutlineOutlined, FileUploadOutlined, StopCircleOutlined } from "@mui/icons-material";
+import { DeleteOutlineOutlined, FileDownloadOutlined, FileUploadOutlined, QrCode2Outlined, StopCircleOutlined } from "@mui/icons-material";
 import CardGiftcardIcon from '@mui/icons-material/CardGiftcard';
 import StatusChip from "../../components/StatusChip";
 import { getStatusTone, TRANSACTION_STATUS_TONE } from "../../config/ThemeConfig";
@@ -111,7 +112,7 @@ const Gifts: React.FC = () => {
 
     const { openDialog, closeDialog, dialogProps } = useDialog();
 
-    const { offineProjectRespondents, removeProjectRespondent, offlineTransactionSending, bulkOfflineTransactionSending, fetchAllPendingProjectRespondents, importOfflineProjectRespondents, loading: loadingOfflineProjectRespondents, error: errorOfflineProjectRespondents, message: messageOfflineProjectRespondents, page, rowsPerPage, searchTerm, total, setSearchTerm, setPage, setRowsPerPage, statusFilter, setStatusFilter, statusCounts } = useOfflineProjectRespondents(projectId);
+    const { offineProjectRespondents, removeProjectRespondent, fetchVoucherQr, offlineTransactionSending, bulkOfflineTransactionSending, fetchAllPendingProjectRespondents, importOfflineProjectRespondents, loading: loadingOfflineProjectRespondents, error: errorOfflineProjectRespondents, message: messageOfflineProjectRespondents, page, rowsPerPage, searchTerm, total, setSearchTerm, setPage, setRowsPerPage, statusFilter, setStatusFilter, statusCounts } = useOfflineProjectRespondents(projectId);
     const [ loadingRowId, setLoadingRowId ] = useState<string | null>(null);
 
     const [ selectedRows, setSelectedRows ] = useState<Record<number, OfflineProjectRespondentData>>({});
@@ -119,6 +120,7 @@ const Gifts: React.FC = () => {
     const [ bulkProgress, setBulkProgress ] = useState<BulkSendProgress | null>(null);
     const [ bulkOutcome, setBulkOutcome ] = useState<BulkSendOutcome | null>(null);
     const [ importOutcome, setImportOutcome ] = useState<OfflineImportResult | null>(null);
+    const [ qrRow, setQrRow ] = useState<OfflineProjectRespondentData | null>(null);
     const [ stopRequested, setStopRequested ] = useState<boolean>(false);
     const stopBulkRef = useRef<boolean>(false);
 
@@ -271,7 +273,7 @@ const Gifts: React.FC = () => {
         openDialog({
             title: t("gifts.send.title"),
             confirmText: t("gifts.send.confirm", { count: rows.length, n: formatNumber(rows.length) }),
-            message: t("gifts.send.message", { count: rows.length, n: formatNumber(rows.length) }),
+            message: t("gifts.send.message", { count: rows.length, n: formatNumber(rows.length), amount: formatMoney(rows.reduce((sum, row) => sum + (Number(row.price_level) || 0), 0)) }),
             showConfirmButton: true,
             onConfirm: () => handleBulkSendConfirm(rows)
         });
@@ -330,8 +332,8 @@ const Gifts: React.FC = () => {
             flex: 1.4,
             renderCell: (row: OfflineProjectRespondentData) => (
                 <CellStack
-                    primary={row.employee_name || row.employee_id}
-                    secondary={row.employee_name ? row.employee_id : undefined}
+                    primary={row.employee_name || row.employee_id || "—"}
+                    secondary={row.employee_name ? row.employee_id ?? undefined : undefined}
                 />
             )
         },
@@ -339,14 +341,22 @@ const Gifts: React.FC = () => {
             label: t("gifts.columns.province"),
             name: "province_name",
             type: "string",
-            flex: 1
+            flex: 1,
+            renderCell: (row: OfflineProjectRespondentData) => row.province_name || "—"
         },
         {
             label: t("gifts.columns.channel"),
             name: "channel",
             type: "string",
             width: 96,
-            renderCell: (row: OfflineProjectRespondentData) => <ProviderBadge provider={row.channel} />
+            renderCell: (row: OfflineProjectRespondentData) => (
+                <Box>
+                    <ProviderBadge provider={row.channel} />
+                    {row.delivery_method && (
+                        <Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>{t(`gifts.delivery.${row.delivery_method}`)}</Typography>
+                    )}
+                </Box>
+            )
         },
         {
             label: t("gifts.columns.amount"),
@@ -402,7 +412,7 @@ const Gifts: React.FC = () => {
                 return (
                     <RowActions
                         menuLabel={t("gifts.columns.actionsFor", { id: row.respondent_id })}
-                        primary={isPending && (
+                        primary={isPending ? (
                             <Button
                                 onClick={() => handleSendGiftClick(row)}
                                 size="small"
@@ -415,6 +425,10 @@ const Gifts: React.FC = () => {
                                 sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                             >
                                 {t("gifts.send.one")}
+                            </Button>
+                        ) : row.can_show_qr && (
+                            <Button size="small" variant="outlined" color="inherit" startIcon={<QrCode2Outlined />} onClick={() => setQrRow(row)} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
+                                {t("gifts.qr.show")}
                             </Button>
                         )}
                         items={[
@@ -463,26 +477,23 @@ const Gifts: React.FC = () => {
 
             const headers = sheetRows.length ? Object.keys(sheetRows[0]) : [];
 
-            const missingColumns = OFFLINE_RESPONDENT_IMPORT_COLUMNS.filter(
-                col => !headers.includes(col)
-            );
+            const missingColumns = missingImportColumns(headers);
 
             if (sheetRows.length && missingColumns.length > 0) {
                 showToast(t("gifts.toast.missingColumns", { columns: missingColumns.join(", ") }), "error");
                 return;
             }
 
-            // Formatted-but-empty rows at the bottom of a long sheet still come back from sheet_to_json.
-            const rows = sheetRows
-                .map(toImportRow)
-                .filter(row => OFFLINE_RESPONDENT_IMPORT_COLUMNS.some(col => row[col] !== ""));
+            const rows = toImportRows(sheetRows, headers);
 
             if (!rows.length) {
                 showToast(t("gifts.toast.noRows"), "error");
                 return;
             }
 
-            await importRespondents(rows);
+            setImportOutcome(null);
+            const result = await importOfflineProjectRespondents(rows);
+            setImportOutcome(result.test > 0 ? result : null);
         } catch (error) {
             console.error("Import error:", error);
         } finally {
@@ -491,23 +502,24 @@ const Gifts: React.FC = () => {
 
     };
 
-    const importRespondents = async (rows: OfflineProjectRespondentImportData[]) => {
-        const payload = rows.map(r => ({
-            instance_id: r.InstanceID,
-            shell_chainid: r.Shell_ChainID,
-            location_id: r.SamplePoint,
-            province_name: r.Province,
-            employee_id: r.InterviewerID,
-            respondent_phone_number: r.RespondentPhoneNumber,
-            phone_number: r.PhoneNumber,
-            email: r.Email,
-            price_level: r.PriceLevel,
-            channel: r.Channel
-        }));
+    // Only headers on the first sheet: example rows there could be imported, and paid, by mistake.
+    const downloadSample = () => {
+        const book = XLSX.utils.book_new();
+        const sheet = XLSX.utils.aoa_to_sheet([IMPORT_SAMPLE_HEADERS]);
+        sheet["!cols"] = IMPORT_SAMPLE_HEADERS.map(() => ({ wch: 20 }));
+        XLSX.utils.book_append_sheet(book, sheet, "Respondents");
 
-        setImportOutcome(null);
-        const result = await importOfflineProjectRespondents(payload);
-        setImportOutcome(result.test > 0 ? result : null);
+        const guide = XLSX.utils.aoa_to_sheet([
+            ["PhoneNumber", t("gifts.sample.phone")],
+            ["Amount", t("gifts.sample.amount")],
+            ["Channel", t("gifts.sample.channel")],
+            ["DeliveryMethod", t("gifts.sample.delivery")],
+            ["Email", t("gifts.sample.email")],
+            ["", t("gifts.sample.optional")],
+        ]);
+        guide["!cols"] = [{ wch: 18 }, { wch: 100 }];
+        XLSX.utils.book_append_sheet(book, guide, "Guide");
+        XLSX.writeFile(book, "gift_import_sample.xlsx");
     };
 
     const openImport = () => fileInputRef.current?.click();
@@ -574,6 +586,9 @@ const Gifts: React.FC = () => {
     return (
         <>
             <ProjectPageActions>
+                <Button color="inherit" startIcon={<FileDownloadOutlined />} onClick={downloadSample}>
+                    {t("gifts.sample.button")}
+                </Button>
                 <Button variant="outlined" color="inherit" startIcon={<FileUploadOutlined />} onClick={openImport}>
                     {t("gifts.import")}
                 </Button>
@@ -648,6 +663,8 @@ const Gifts: React.FC = () => {
                     />
                 )}
             />
+
+            <VoucherQrDialog respondent={qrRow} loadVoucher={fetchVoucherQr} onClose={() => setQrRow(null)} />
 
             <ConfirmDialog {...dialogProps} />
         </>

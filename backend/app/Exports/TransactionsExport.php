@@ -30,8 +30,8 @@ class TransactionsExport extends StreamedXlsxExport
                     })
                     ->leftJoin('project_gotit_voucher_transactions as pgv', 'pr.id', '=', 'pgv.project_respondent_id')
                     ->join('projects as p', 'p.id', '=', 'pr.project_id')
-                    ->join('provinces as pv', 'pv.id', '=', 'pr.province_id')
-                    ->join('employees as ep', 'ep.id', '=', 'pr.employee_id')
+                    ->leftJoin('provinces as pv', 'pv.id', '=', 'pr.province_id')
+                    ->leftJoin('employees as ep', 'ep.id', '=', 'pr.employee_id')
                     ->where(function($q){
                         $q->whereIn(DB::raw("COALESCE(pvt.vinnet_token_message, pgv.voucher_status)"), [
                             'Thành công',

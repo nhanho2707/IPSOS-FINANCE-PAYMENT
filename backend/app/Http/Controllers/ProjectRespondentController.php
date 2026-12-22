@@ -12,13 +12,13 @@ use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use App\Models\User;
 use App\Models\Project;
-use App\Models\Province;
-use App\Models\Employee;
 use App\Models\ProjectRespondent;
 use App\Http\Requests\ImportProjectRespondentsRequest;
 use App\Http\Requests\ProjectRespondentIndexRequest;
 use App\Http\Resources\ProjectRespondentResource;
-use App\Services\ProjectRespondentTokenService;
+use App\Services\OfflineRespondentImportService;
+use Endroid\QrCode\Builder\Builder as QrBuilder;
+use Endroid\QrCode\Writer\PngWriter;
 
 class ProjectRespondentController extends Controller
 {
@@ -63,7 +63,7 @@ class ProjectRespondentController extends Controller
             $query = (clone $respondents)->with([
                 'province:id,name',
                 'employee:id,employee_id,first_name,last_name',
-            ]);
+            ])->withExists('vouchersWithLink');
 
             if($giftStatus){
                 $query->withGiftStatus($giftStatus);
@@ -99,102 +99,7 @@ class ProjectRespondentController extends Controller
         }
     }
 
-    private function checkImportData(array $rows, $project, array &$provinceIds, array &$employeeIds): array
-    {
-        $errors = [];
-        $respondentIdRows = [];
-        $phoneNumberRows = [];
-
-        foreach($rows as $index => $row){
-
-            $rowNumber = $index + 2;
-            $respondentId = $row['shell_chainid'] . '-' . $row['instance_id'];
-
-            if(isset($respondentIdRows[$respondentId])){
-                $errors[] = [
-                    'row' => $rowNumber,
-                    'type' => 'DUPLICATE_IN_FILE',
-                    'respondent_id' => $respondentId
-                ];
-            } else {
-                $respondentIdRows[$respondentId] = $rowNumber;
-            }
-
-            $exists = $project->projectRespondents()->where('respondent_id', $respondentId)
-                                        ->exists();
-            
-            if($exists){
-                $errors[] = [
-                    'row' => $rowNumber,
-                    'type' => 'DUPLICATE',
-                    'respondent_id' => $respondentId
-                ];
-            }
-
-            // Both columns usually hold the same number for one respondent, so only another row reusing it is a duplicate.
-            $rowPhoneNumbers = array_unique([$row['respondent_phone_number'], $row['phone_number']]);
-
-            foreach($rowPhoneNumbers as $phoneNumber){
-                if(isset($phoneNumberRows[$phoneNumber])){
-                    $errors[] = [
-                        'row' => $rowNumber,
-                        'type' => 'DUPLICATE_PHONE_NUMBER_IN_FILE',
-                        'respondent_id' => $respondentId
-                    ];
-                    break;
-                }
-            }
-
-            foreach($rowPhoneNumbers as $phoneNumber){
-                $phoneNumberRows[$phoneNumber] ??= $rowNumber;
-            }
-
-            $exists = $project->projectRespondents()
-                                ->where(function($query) use ($row) {
-                                    $query->where('respondent_phone_number', $row['respondent_phone_number'])
-                                            ->orWhere('phone_number', $row['respondent_phone_number'])
-                                            ->orWhere('respondent_phone_number', $row['phone_number'])
-                                            ->orWhere('phone_number', $row['phone_number']);
-                                })
-                                ->exists();
-            
-            if($exists){
-                $errors[] = [
-                    'row' => $rowNumber,
-                    'type' => 'DUPLICATE_PHONE_NUMBER',
-                    'respondent_id' => $respondentId
-                ];
-            }
-
-            if(!array_key_exists($row['province_name'], $provinceIds)){
-                $provinceIds[$row['province_name']] = Province::where('name', $row['province_name'])->value('id');
-            }
-
-            if($provinceIds[$row['province_name']] === null){
-                $errors[] = [
-                    'row' => $rowNumber,
-                    'type' => 'PROVINCE_NOT_FOUND',
-                    'respondent_id' => $respondentId
-                ];
-            }
-
-            if(!array_key_exists($row['employee_id'], $employeeIds)){
-                $employeeIds[$row['employee_id']] = Employee::where('employee_id', $row['employee_id'])->value('id');
-            }
-
-            if($employeeIds[$row['employee_id']] === null){
-                $errors[] = [
-                    'row' => $rowNumber,
-                    'type' => 'EMPLOYEE_NOT_FOUND',
-                    'respondent_id' => $respondentId
-                ];
-            }
-        }
-
-        return $errors;
-    }
-
-    public function bulkImportOfflineProjectRespondents(ImportProjectRespondentsRequest $request, $projectId, ProjectRespondentTokenService $tokenService)
+    public function bulkImportOfflineProjectRespondents(ImportProjectRespondentsRequest $request, $projectId, OfflineRespondentImportService $importer)
     {
         try
         {
@@ -224,10 +129,7 @@ class ProjectRespondentController extends Controller
 
             $validatedRequest = $request->validated();
 
-            $provinceIds = [];
-            $employeeIds = [];
-
-            $errors = $this->checkImportData($validatedRequest['project_respondents'], $project, $provinceIds, $employeeIds);
+            $errors = $importer->errors($project, $validatedRequest['project_respondents']);
 
             if(!empty($errors)){
                 Log::error("Import Data Fails: ", $errors);
@@ -240,63 +142,22 @@ class ProjectRespondentController extends Controller
                 ], 422);
             }
 
-            $projectRespondentData = $validatedRequest['project_respondents'];
-
-            $batchId = "IMPORT_" . now()->format('dmYHis');
-
-            DB::beginTransaction();
-
             try
             {
-                $successCount = 0;
-                $environmentCounts = [ProjectRespondent::ENVIRONMENT_LIVE => 0, ProjectRespondent::ENVIRONMENT_TEST => 0];
-
-                foreach($projectRespondentData as $row)
-                {
-                    $environment = ProjectRespondent::environmentFor($project->projectDetails->status, $row['employee_id'], $row['location_id']);
-                    $environmentCounts[$environment]++;
-                    
-                    $province_id = $provinceIds[$row['province_name']];
-                    $employee_id = $employeeIds[$row['employee_id']];
-
-                    $projectRespondent = $project->createProjectRespondents([
-                        'project_id' => $projectId,
-                        'location_id' => $row['location_id'],
-                        'shell_chainid' => $row['shell_chainid'],
-                        'respondent_id' => $row['shell_chainid'] . '-' . $row['instance_id'],
-                        'employee_id' => $employee_id,
-                        'province_id' => $province_id,
-                        'interview_start' => now(),
-                        'interview_end' => now(),
-                        'respondent_phone_number' => $row['respondent_phone_number'],
-                        'phone_number' => $row['phone_number'],
-                        'email' => $row['email'],
-                        'channel' => $row['channel'],
-                        'price_level' => $row['price_level'],
-                        'status' => ProjectRespondent::STATUS_RESPONDENT_PENDING,
-                        'environment' => $environment,
-                    ]);
-
-                    $token = $tokenService->createOfflineToken($projectRespondent, $batchId);
-
-                    $successCount++;
-                }
-
-                DB::commit();
+                $result = $importer->import($project, $validatedRequest['project_respondents']);
 
                 return response()->json([
                     'status_code' => 900,
                     'message' => 'Import successfully',
-                    'batch_id' => $batchId,
-                    'imported_count' => $successCount,
-                    'live_count' => $environmentCounts[ProjectRespondent::ENVIRONMENT_LIVE],
-                    'test_count' => $environmentCounts[ProjectRespondent::ENVIRONMENT_TEST],
+                    'batch_id' => $result['batch_id'],
+                    'imported_count' => $result['imported'],
+                    'live_count' => $result['live'],
+                    'test_count' => $result['test'],
+                    'total_amount' => $result['total_amount'],
                     'project_status' => $project->projectDetails->status,
                 ]);
             }
             catch (\Throwable $e) {
-                DB::rollBack();
-                
                 Log::error($e->getMessage());
 
                 return response()->json([
@@ -314,6 +175,34 @@ class ProjectRespondentController extends Controller
                 'error' => $e->getMessage()
             ], 400);
         }
+    }
+
+    /**
+     * The voucher as a QR code, for staff to show or pass on. The link is as good as money, so it is only given
+     * here, one respondent at a time, and never written to the log.
+     */
+    public function voucherQr(Request $request, int $projectId, int $projectRespondentId): JsonResponse
+    {
+        $respondent = ProjectRespondent::where('project_id', $projectId)->find($projectRespondentId);
+
+        if (!$respondent || !$respondent->canShowVoucherQr()) {
+            return response()->json(['status_code' => 404, 'message' => 'Đáp viên này không có voucher để hiện mã QR.'], 404);
+        }
+
+        $voucher = $respondent->vouchersWithLink()->latest('id')->first();
+
+        Log::info('Voucher QR shown', ['project_respondent_id' => $respondent->id, 'user_id' => $request->user()->id]);
+
+        return response()->json([
+            'status_code' => 200,
+            'message' => 'Successful.',
+            'data' => [
+                'voucher_link' => $voucher->giftLink(),
+                'qr_code' => QrBuilder::create()->writer(new PngWriter())->data($voucher->giftLink())->size(480)->margin(16)->build()->getDataUri(),
+                'amount' => (int) $voucher->voucher_value,
+                'expired_date' => $voucher->voucher_expired_date,
+            ],
+        ]);
     }
 
     public function bulkRemoveProjectRespondent(Request $request, $projectId, $projectRespondentId)

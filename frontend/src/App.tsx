@@ -2,7 +2,8 @@ import React from "react";
 import Login from "./pages/Auth/Login";
 
 import {
-  BrowserRouter as Router,
+  createBrowserRouter,
+  RouterProvider,
   Routes,
   Route,
   Navigate,
@@ -53,9 +54,8 @@ const csrfToken = document
 // Set the CSRF token as a default header for Axios
 axios.defaults.headers.common["X-CSRF-TOKEN"] = csrfToken;
 
-const App: React.FC = () => {
+const AppRoutes: React.FC = () => {
   return (
-      <Router>
         <AuthProvider>
           <Routes>
             {/* ================= PUBLIC ROUTES ================= */}
@@ -165,8 +165,12 @@ const App: React.FC = () => {
               } /> 
           </Routes>
         </AuthProvider>
-      </Router>
   );
 };
+
+// A data router, because only that one can hold a page with unsaved changes back (useUnsavedChanges).
+const router = createBrowserRouter([{ path: "*", element: <AppRoutes /> }]);
+
+const App: React.FC = () => <RouterProvider router={router} />;
 
 export default App;

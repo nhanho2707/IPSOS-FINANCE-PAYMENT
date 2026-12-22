@@ -78,6 +78,10 @@ export function formatDateTime(value: DateInput): string {
     return toDate(value)?.format(`${dateFormat()}, HH:mm`) ?? "—";
 }
 
+export function formatTime(value: DateInput): string {
+    return toDate(value)?.format("HH:mm") ?? "—";
+}
+
 export function formatDateRange(from: DateInput, to: DateInput): string | null {
     const start = toDate(from);
     const end = toDate(to);

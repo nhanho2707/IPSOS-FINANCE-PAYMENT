@@ -35,8 +35,8 @@ class QuotationTemplateService
     }
 
     /**
-     * Labels of the required fields still empty, as "Section › Field". Only fields shown for the project's
-     * type count. Columns of a repeater are checked by the form when a row is added.
+     * Labels of the required fields still empty, as "Section › Field" ("Section › 2 › Column" in a table).
+     * Only fields shown for the project's type count. The form marks the same ones (quotationSchema.ts).
      *
      * @return list<string>
      */
@@ -50,31 +50,51 @@ class QuotationTemplateService
                 continue;
             }
 
-            if ($field['type'] !== 'section') {
-                if ($field['required'] && $this->isBlank($data[$field['name']] ?? null)) {
-                    $missing[] = $this->label($field);
-                }
+            $label = $this->label($field);
+            $required = array_filter($field['fields'] ?? [], fn (array $child) => !$child['hidden'] && $child['required']);
 
-                continue;
-            }
-
-            foreach ($field['fields'] ?? [] as $child) {
-                if (!$child['hidden'] && $child['required'] && $this->isBlank($data[$field['name']][$child['name']] ?? null)) {
-                    $missing[] = $this->label($field) . ' › ' . $this->label($child);
+            if ($field['type'] === 'section') {
+                foreach ($required as $child) {
+                    if ($this->isBlank(self::sectionValue($data, $field['name'], $child['name']))) {
+                        $missing[] = "{$label} › " . $this->label($child);
+                    }
                 }
+            } elseif ($field['type'] === 'repeater') {
+                $rows = is_array($data[$field['name']] ?? null) ? array_values($data[$field['name']]) : [];
+
+                foreach ($rows as $index => $row) {
+                    foreach ($this->isBlank($row) ? [] : $required as $child) {
+                        if ($this->isBlank($row[$child['name']] ?? null)) {
+                            $missing[] = "{$label} › " . ($index + 1) . ' › ' . $this->label($child);
+                        }
+                    }
+                }
+            } elseif ($field['required'] && $this->isBlank($data[$field['name']] ?? null)) {
+                $missing[] = $label;
             }
         }
 
         return $missing;
     }
 
-    // The form reads the type from the same place: the top level of the quotation data, first entry only.
+    /**
+     * The first version of a project is created from the project itself, with its values at the top level;
+     * the form moves them into their section when it is saved.
+     */
+    public static function sectionValue(array $data, string $section, string $field): mixed
+    {
+        $values = is_array($data[$section] ?? null) ? $data[$section] : [];
+
+        return array_key_exists($field, $values) ? $values[$field] : ($data[$field] ?? null);
+    }
+
+    // The type chosen in the quotation decides which form it gets.
     private function projectTypeOf(array $data): ?string
     {
-        $type = $data['project_types'] ?? null;
+        $type = self::sectionValue($data, 'fieldwork_design', 'project_types');
 
         if (is_array($type)) {
-            $type = reset($type);
+            $type = $type['label'] ?? reset($type);
         }
 
         if (is_array($type)) {

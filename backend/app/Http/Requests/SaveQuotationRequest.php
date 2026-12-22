@@ -15,7 +15,7 @@ class SaveQuotationRequest extends FormRequest
     {
         return [
             // A draft may be incomplete; the required fields are checked when it is submitted.
-            'data' => 'required|array',
+            'data' => 'present|array',
         ];
     }
 }

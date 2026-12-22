@@ -3,6 +3,7 @@
 import quotationSchema from "../fixtures/quotation_schema.json";
 import operationsSchema from "../fixtures/operations_schema.json";
 import { statisticsInterviews, statisticsSummary } from "./mockStatistics";
+import { quotationEvents, versions } from "./mockQuotation";
 
 type Json = Record<string, unknown>;
 
@@ -113,14 +114,6 @@ const accounts = ACCOUNT_ROWS.map(([name, email, role, department, isActive, mus
     last_login_at: `2026-10-${28 - i} 08:${10 + i}:00`, created_at: `2025-0${(i % 9) + 1}-12 09:00:00`,
 }));
 
-const person = (name: string) => ({ id: name.length, name, email: `${name.toLowerCase().replace(" ", ".")}@ipsos.com` });
-
-export const versions = [
-    { id: 3, version: 3, created_by_me: false, operations_locked: false, status: "submitted", quotation_data: { project_name: "Vinamilk Brand Health Tracking Q4", internal_code: "VN2604", client_name: "Vinamilk", project_types: ["F2F"] }, feedbacks: {}, created_user: person("Quang Le"), created_at: "2026-10-21T08:20:00Z", fm_confirmed_user: null, fm_confirmed_at: null, approved_user: null, approved_at: null },
-    { id: 2, version: 2, created_by_me: false, operations_locked: false, status: "draft", quotation_data: {}, feedbacks: {}, created_user: person("Quang Le"), created_at: "2026-10-18T08:20:00Z", fm_confirmed_user: null, fm_confirmed_at: null, approved_user: null, approved_at: null },
-    { id: 1, version: 1, created_by_me: false, operations_locked: true, status: "approved", quotation_data: {}, feedbacks: {}, created_user: person("Quang Le"), created_at: "2026-10-02T08:20:00Z", fm_confirmed_user: person("Huong Pham"), fm_confirmed_at: "2026-10-05T08:20:00Z", approved_user: person("Nhan Ho"), approved_at: "2026-10-06T08:20:00Z" },
-];
-
 const prices = PROVINCE_NAMES.map((name, i) => ({
     province_id: i + 1, province_name: name, price_type: i % 2 ? "booster" : "main",
     sample_size: 100 + i * 20, price: 100000, price_1: 50000, price_2: 0, price_3: 0, price_4: 0, price_5: 0,
@@ -214,6 +207,7 @@ export function respond(url: string): unknown {
     }
     if (/gotit\/account\/.+\/deposits$/.test(path)) return paginated(gotitDeposits, gotitDeposits.length, "Successfully");
     if (path.endsWith("/quotation/versions")) return { project: projects[0], versions, message: "Successful." };
+    if (path.endsWith("/quotation/events")) return { status_code: 200, message: "", data: quotationEvents };
     if (path.endsWith("/quotation-template")) return quotationSchema;
     if (path.endsWith("/operations-template")) return operationsSchema;
     if (/versions\/\d+\/operations$/.test(path)) return { data: { id: 1, status: "draft", operations_data: {} }, message: "" };

@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
 /**
  * The only place that moves a quotation from one status to the next. A new step is a new entry in STEPS
  * (plus its own condition, if it has one); each step locks the row, checks it and records an event.
+ *
+ * A version in the wrong status answers 409, not 403: the frontend sends every 403 to its "no permission" page.
  */
 class QuotationWorkflow
 {
@@ -71,7 +73,9 @@ class QuotationWorkflow
     {
         $this->requireRole($user, self::EDITOR_ROLES);
 
-        return Quotation::startVersion(Project::findOrFail($projectId), $data, $user->id);
+        $project = Project::findOrFail($projectId);
+
+        return Quotation::startVersion($project, $data ?: $this->initialData($project), $user->id);
     }
 
     public function saveDraft(int $projectId, int $quotationId, array $data, User $user): Quotation
@@ -80,7 +84,7 @@ class QuotationWorkflow
 
         return $this->locked($projectId, $quotationId, function (Quotation $quotation) use ($data, $user) {
             if (!$quotation->isEditable()) {
-                throw new QuotationException('Cannot edit this quotation.', 403);
+                throw new QuotationException('Cannot edit this quotation.', 409);
             }
 
             $quotation->data = $data;
@@ -165,7 +169,7 @@ class QuotationWorkflow
 
         return $this->locked($projectId, $quotationId, function (Quotation $quotation) use ($user) {
             if ($quotation->status !== Quotation::STATUS_DRAFT) {
-                throw new QuotationException('Only draft version can be deleted.', 403);
+                throw new QuotationException('Only draft version can be deleted.', 409);
             }
 
             $this->requireOwner($quotation, $user, 'You are not allowed to delete this version.');
@@ -189,7 +193,7 @@ class QuotationWorkflow
 
         return $this->locked($projectId, $quotationId, function (Quotation $quotation) use ($user, $section, $content) {
             if ($quotation->status !== Quotation::STATUS_SUBMITTED) {
-                throw new QuotationException('Feedback chỉ được phép khi quotation đang ở trạng thái submitted.', 403);
+                throw new QuotationException('Feedback chỉ được phép khi quotation đang ở trạng thái submitted.', 409);
             }
 
             return $this->comment($quotation, $user, QuotationFeedback::TYPE_FEEDBACK, $section, $content);
@@ -202,7 +206,7 @@ class QuotationWorkflow
 
         return $this->locked($projectId, $quotationId, function (Quotation $quotation) use ($user, $section, $status, $content) {
             if ($quotation->status !== Quotation::STATUS_SUBMITTED) {
-                throw new QuotationException('Phản hồi feedback chỉ được phép khi quotation đang ở trạng thái submitted.', 403);
+                throw new QuotationException('Phản hồi feedback chỉ được phép khi quotation đang ở trạng thái submitted.', 409);
             }
 
             if ($quotation->feedbackEntries()->where('section', $section)->doesntExist()) {
@@ -219,7 +223,7 @@ class QuotationWorkflow
 
         return $this->locked($projectId, $quotationId, function (Quotation $quotation) use ($user, $data) {
             if ($quotation->status === Quotation::STATUS_APPROVED) {
-                throw new QuotationException('This version is approved, so its operations and costs are locked. Create a new version to change them.', 403);
+                throw new QuotationException('This version is approved, so its operations and costs are locked. Create a new version to change them.', 409);
             }
 
             if ($quotation->operations) {
@@ -240,7 +244,7 @@ class QuotationWorkflow
 
         return $this->locked($projectId, $quotationId, function (Quotation $quotation) use ($step, $user, $note, $prepare) {
             $from = $quotation->status;
-            $to = $step['moves'][$from] ?? throw new QuotationException($step['refusal'], 403);
+            $to = $step['moves'][$from] ?? throw new QuotationException($step['refusal'], 409);
 
             $quotation->update($prepare($quotation) + ['status' => $to]);
             $quotation->recordEvent($step['event'], $user->id, ['from_status' => $from, 'to_status' => $to, 'note' => $note]);
@@ -301,7 +305,7 @@ class QuotationWorkflow
     }
 
     /**
-     * The project identity and field set-up written in a quotation. Early versions hold them at the top level.
+     * The project identity and field set-up written in a quotation.
      *
      * @return array<string, string>
      */
@@ -310,10 +314,10 @@ class QuotationWorkflow
         $data = $quotation->data ?? [];
 
         $values = [
-            'internal_code' => $data['project_information']['internal_code'] ?? null,
-            'project_name' => $data['project_information']['project_name'] ?? null,
-            'platform' => $data['fieldwork_design']['platform'] ?? null,
-            'project_objectives' => $data['target_group']['project_objectives'] ?? null,
+            'internal_code' => QuotationTemplateService::sectionValue($data, 'project_information', 'internal_code'),
+            'project_name' => QuotationTemplateService::sectionValue($data, 'project_information', 'project_name'),
+            'platform' => QuotationTemplateService::sectionValue($data, 'fieldwork_design', 'platform'),
+            'project_objectives' => QuotationTemplateService::sectionValue($data, 'target_group', 'project_objectives'),
         ];
 
         $values = array_filter($values, fn ($value) => is_string($value) && trim($value) !== '');

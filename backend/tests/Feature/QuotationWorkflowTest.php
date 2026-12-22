@@ -145,6 +145,56 @@ class QuotationWorkflowTest extends TestCase
         $this->assertSame('draft', DB::table('quotations')->where('id', $id)->value('status'));
     }
 
+    public function test_the_first_version_counts_the_values_taken_from_the_project_and_checks_table_rows(): void
+    {
+        $this->migrate();
+        $id = $this->draft();
+        $data = ['internal_code' => 'VN2604', 'project_name' => 'Brand health', 'target_group' => ['project_objectives' => 'Track']];
+
+        $save = fn (array $rows) => $this->as(self::CREATOR)->putJson($this->url("{$id}/update"), ['data' => $data + ['pilot_required' => $rows]])->assertOk();
+
+        $save([['city' => 'Hà Nội', 'count' => 0], ['city' => null], ['count' => 5]]);
+        $this->step($id, 'submit')->assertStatus(422)->assertJsonPath('data.missing', ['Pilot › 3 › Thành phố']);
+
+        $save([['city' => 'Hà Nội', 'count' => 0]]);
+        $this->step($id, 'submit')->assertOk();
+    }
+
+    public function test_a_first_version_without_data_starts_from_the_project(): void
+    {
+        $this->migrate();
+        $url = '/api/project-management/projects/1/quotation';
+
+        $version = $this->as(self::CREATOR)->postJson($url, ['data' => []])->assertOk()->json('quotation');
+
+        $this->assertSame(1, $version['version']);
+        $this->assertSame('OLD NAME', $version['quotation_data']['project_name']);
+        $this->postJson($url)->assertUnprocessable();
+    }
+
+    public function test_the_project_type_chosen_in_the_quotation_decides_its_form(): void
+    {
+        $this->migrate();
+        $id = $this->draft();
+        $asked = [];
+        $this->mock(TemplateParserService::class, function ($mock) use (&$asked) {
+            $mock->shouldReceive('parse')->andReturnUsing(function (string $path, string $type) use (&$asked) {
+                $asked[] = $type;
+
+                return [];
+            });
+        });
+        $form = fn () => $this->as(self::CREATOR)->getJson("/api/project-management/projects/1/quotation-template?version_id={$id}")->assertOk();
+        $store = fn (array $data) => DB::table('quotations')->where('id', $id)->update(['data' => json_encode($data)]);
+
+        $store(['project_types' => [['value' => 1, 'label' => 'F2F']]]);
+        $form();
+        $store(['project_types' => [['value' => 1, 'label' => 'F2F']], 'fieldwork_design' => ['project_types' => ['CLT']]]);
+        $form();
+
+        $this->assertSame(['F2F', 'CLT'], $asked);
+    }
+
     public function test_a_submitted_version_keeps_its_form_and_a_draft_follows_the_template(): void
     {
         $this->migrate();
@@ -172,7 +222,7 @@ class QuotationWorkflowTest extends TestCase
         $this->as(self::CREATOR)->postJson($this->url("{$id}/withdraw"), ['reason' => 'New sample size'])
             ->assertOk()->assertJsonPath('data.status', 'submitted');
         $this->postJson($this->url("{$id}/withdraw"))->assertOk()->assertJsonPath('data.status', 'draft');
-        $this->postJson($this->url("{$id}/withdraw"))->assertForbidden();
+        $this->postJson($this->url("{$id}/withdraw"))->assertConflict();
 
         $notes = DB::table('quotation_events')->where('action', 'withdrawn')->orderBy('id')->pluck('note')->all();
         $this->assertSame(['New sample size', null], $notes);
@@ -212,7 +262,7 @@ class QuotationWorkflowTest extends TestCase
 
         $this->as(self::FIELD_MANAGER)->postJson($url($open), $payload)
             ->assertOk()->assertJsonPath('data.operations_data.estimate_cost.0.name', 'Field');
-        $this->postJson($url($approved), $payload)->assertForbidden();
+        $this->postJson($url($approved), $payload)->assertConflict();
         $this->as(self::CREATOR)->postJson($url($open), $payload)->assertForbidden();
 
         $this->assertSame([$open], DB::table('operations')->pluck('quotation_id')->map(fn ($id) => (int) $id)->all());
@@ -337,6 +387,10 @@ class QuotationWorkflowTest extends TestCase
                 $field('research_type', 'CLT only', hidden: true),
             ]],
             ['name' => 'target_group', 'label' => 'Mục tiêu', 'type' => 'section', 'required' => true, 'hidden' => false, 'fields' => [$field('project_objectives', 'Mục tiêu dự án')]],
+            ['name' => 'pilot_required', 'label' => 'Pilot', 'type' => 'repeater', 'required' => false, 'hidden' => false, 'fields' => [
+                $field('city', 'Thành phố'),
+                ['required' => false] + $field('count', 'Số lượng'),
+            ]],
         ]));
     }
 

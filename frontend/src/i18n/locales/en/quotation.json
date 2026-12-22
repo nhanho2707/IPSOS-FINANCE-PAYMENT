@@ -6,26 +6,36 @@
             "fm_confirmed": "FM review",
             "approved": "Approved"
         },
-        "by": "By {{name}}",
         "notSubmitted": "Not submitted yet",
         "waitingFm": "Waiting for the Field Manager",
         "waitingApproval": "Waiting for approval",
         "submit": "Submit for review",
         "approve": "Approve",
         "confirmFm": "Confirm FM review",
-        "pendingFeedback": "Some feedback is still open. The researcher must resolve or reject all of it before the FM review can be confirmed.",
         "newVersion": "Create new version",
         "withdrawDraft": "Withdraw to draft",
         "withdrawSubmitted": "Withdraw to submitted",
         "deleteDraft": "Delete draft",
         "version": "Version",
         "versionN": "Version {{version}}",
-        "editing": "Editing: save the form below to keep your changes.",
+        "editing": "Editing",
         "copyLink": "Copy link",
-        "cancelEditing": "Cancel editing",
         "edit": "Edit",
         "more": "More quotation actions",
-        "ownVersion": "You created this version, so someone else has to approve it."
+        "ownVersion": "You created this version, so someone else has to approve it.",
+        "label": "Version and status",
+        "waitingAnswer_one": "{{count}} feedback thread waiting for an answer",
+        "waitingAnswer_other": "{{count}} feedback threads waiting for an answer",
+        "openFeedback_one": "{{count}} open feedback",
+        "openFeedback_other": "{{count}} open feedback",
+        "compareWith": "Compare with",
+        "compareNone": "Not comparing",
+        "history": "Feedback and history",
+        "notYours": "Only the person who created this version or an Admin can submit it.",
+        "saveFirst": "Save your changes first",
+        "loadingForm": "Loading the form…",
+        "missingFields_one": "{{count}} required field is empty",
+        "missingFields_other": "{{count}} required fields are empty"
     },
     "page": {
         "linkCopied": "Link to version {{version}} copied.",
@@ -38,7 +48,7 @@
         "submit": {
             "title": "Submit version",
             "confirm": "Submit",
-            "message": "Are you sure you want to submit this version?"
+            "message": "Send version {{version}} to the Field Manager for review? It cannot be edited until it is withdrawn."
         },
         "approve": {
             "title": "Approve version",
@@ -48,14 +58,15 @@
         "withdraw": {
             "title": "Withdraw version",
             "confirm": "Withdraw",
-            "message": "Are you sure you want to withdraw this version? It will return to draft and can be edited again."
+            "toDraft": "The version goes back to draft and can be edited again.",
+            "toSubmitted": "The version goes back to submitted, and the Field Manager has to confirm it again.",
+            "reason": "Reason (optional)"
         },
         "confirmFm": {
             "title": "Confirm FM review",
             "confirm": "Confirm",
             "message": "Confirm that you have finished reviewing this quotation?\n\nAfter confirming:\n• FM can no longer add feedback\n• Researcher can approve the quotation"
         },
-        "close": "Close",
         "tabsLabel": "Quotation sections",
         "tabs": {
             "general": "General",
@@ -70,21 +81,21 @@
         "reset": "Reset",
         "newVersionTitle": "Create a new version",
         "versionN": "Version {{version}}",
-        "submitNew": "Create"
+        "submitNew": "Create",
+        "newVersionHint": "The new version starts as a draft with the values of the one you copy. Operations and estimated cost are not copied.",
+        "copyFrom": "Copy from"
     },
     "feedback": {
-        "title": "Feedback: {{label}}",
-        "pending": "Has pending feedback",
-        "resolved": "Resolved",
-        "rejected": "Rejected",
-        "add": "Add feedback",
-        "reason": "Reason: {{reason}}",
+        "title": "Feedback on {{label}}",
+        "button": "Feedback",
+        "waiting": "Waiting for answer",
+        "answer": "Answer",
+        "new": "New feedback",
+        "responsePlaceholder": "What was changed, or why it stays as it is",
         "writePlaceholder": "Write feedback for the researcher…",
-        "responsePlaceholder": "Optional: add a note with your response…",
-        "close": "Close",
         "send": "Send feedback",
         "reject": "Reject",
-        "resolve": "Mark resolved"
+        "resolve": "Mark as resolved"
     },
     "form": {
         "projectTypeChange": "Changing the project type may affect other fields. Are you sure you want to change it?",
@@ -92,14 +103,26 @@
         "select": "Select…",
         "from": "From",
         "to": "To",
-        "addGroupTitle": "Add respondent group",
-        "groupName": "Group name",
-        "groupPlaceholder": "e.g. Main, Booster…",
-        "cancel": "Cancel",
-        "add": "Add",
-        "save": "Save",
-        "addGroupButton": "Add group",
-        "actions": "Actions"
+        "actions": "Actions",
+        "chooseFirst": "Choose “{{field}}” first.",
+        "appliedOnApproval": "Copied to the project when the quotation is approved.",
+        "required": "Required",
+        "cellLabel": "{{label}}, row {{row}}",
+        "noRows": "No rows yet.",
+        "removeRow": "Remove row",
+        "removeRowN": "Remove row {{row}}",
+        "addRow": "Add row",
+        "total": "Total: {{values}}",
+        "rows_one": "{{count}} row",
+        "rows_other": "{{count}} rows",
+        "filled": "Filled in",
+        "empty": "Empty",
+        "filledOf": "{{filled}} of {{total}} fields",
+        "missing_one": "{{count}} required field empty",
+        "missing_other": "{{count}} required fields empty",
+        "collapseAll": "Collapse all",
+        "expandAll": "Expand all",
+        "confirmType": "Change to {{type}}"
     },
     "cost": {
         "columns": {
@@ -133,6 +156,104 @@
         "withdraw": "Failed to withdraw the quotation.",
         "feedback": "Failed to save the feedback.",
         "response": "Failed to save the response.",
-        "operations": "Failed to get operations data."
+        "operations": "Failed to get operations data.",
+        "form": "Failed to load the form.",
+        "history": "Failed to load the history."
+    },
+    "document": {
+        "cleared": "(empty)",
+        "rowAdded": "New row",
+        "rowRemoved": "Removed",
+        "changedSince": "Changed since v{{version}}",
+        "emptySection": "No information",
+        "changes_one": "{{count}} change in version {{version}} compared with version {{other}}. Old values are crossed out.",
+        "changes_other": "{{count}} changes in version {{version}} compared with version {{other}}. Old values are crossed out.",
+        "noChanges": "Version {{version}} has the same general information as version {{other}}.",
+        "hiddenEmpty_one": "{{n}} empty field is hidden.",
+        "hiddenEmpty_other": "{{n}} empty fields are hidden.",
+        "showingEmpty": "Empty fields are shown.",
+        "showEmpty": "Show empty fields",
+        "hideEmpty": "Hide empty fields"
+    },
+    "outline": {
+        "label": "Quotation contents",
+        "goTo": "Go to section",
+        "filled": "Filled in",
+        "missing": "Required field empty",
+        "pending": "Feedback waiting",
+        "empty": "Empty",
+        "missingN": "{{n}} missing",
+        "changed": "Changed",
+        "required": "{{filled}} of {{total}} required fields filled in",
+        "sections_one": "{{count}} section",
+        "sections_other": "{{count}} sections",
+        "withFeedback_one": "{{count}} with open feedback",
+        "withFeedback_other": "{{count}} with open feedback"
+    },
+    "panel": {
+        "label": "Feedback and history",
+        "feedback": "Feedback ({{n}})",
+        "history": "History",
+        "open": "Open ({{n}})",
+        "all": "All ({{n}})",
+        "noFeedback": "No feedback yet",
+        "howToWrite": "Use the Feedback button of a section to write some.",
+        "noHistory": "Nothing recorded yet",
+        "answerAfterSubmit": "Feedback can be answered once the version is submitted again.",
+        "waitingForResearcher": "You can confirm the review once the researcher has answered everything."
+    },
+    "history": {
+        "created": "created version {{version}}",
+        "created_from": "created version {{version}} from version {{from}}",
+        "submitted": "submitted version {{version}}",
+        "fm_confirmed": "confirmed the review of version {{version}}",
+        "approved": "approved version {{version}}",
+        "withdrawn": "withdrew version {{version}}",
+        "deleted": "deleted version {{version}}",
+        "feedback_added": "gave feedback on {{section}} (version {{version}})",
+        "feedback_answered": "answered feedback on {{section}} (version {{version}})",
+        "renumbered": "Version number changed to {{version}} because it was used twice"
+    },
+    "saveBar": {
+        "label": "Save changes",
+        "unsaved": "You have unsaved changes",
+        "saved": "Saved at {{time}}",
+        "noChanges": "No changes yet",
+        "discard": "Discard changes",
+        "done": "Done",
+        "saveDraft": "Save draft"
+    },
+    "discard": {
+        "title": "Discard changes",
+        "message": "Everything since the last save will be lost.",
+        "confirm": "Discard"
+    },
+    "leave": {
+        "title": "Leave without saving?",
+        "message": "Your changes on this page have not been saved.",
+        "confirm": "Leave",
+        "stay": "Stay on this page"
+    },
+    "done": {
+        "submitted": "Version {{version}} was submitted.",
+        "approved": "Version {{version}} was approved.",
+        "confirmed": "The review of version {{version}} was confirmed.",
+        "deleted": "Version {{version}} was deleted.",
+        "withdrawn": "Version {{version}} was withdrawn.",
+        "feedback": "Feedback sent.",
+        "answered": "Answer sent."
+    },
+    "none": {
+        "title": "No quotation yet",
+        "create": "Create the first version to start.",
+        "wait": "It appears here once the researcher has submitted a version."
+    },
+    "operations": {
+        "targets": "Targets",
+        "noFields": "This project type has no operations targets",
+        "missing": "Fill in these targets on the Operations tab before saving: {{fields}}.",
+        "locked": "This version is approved, so its operations and estimated cost are locked. Create a new version to change them.",
+        "none": "No operations data yet",
+        "noneHint": "The Field Manager fills it in."
     }
 }

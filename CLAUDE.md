@@ -132,13 +132,16 @@ const [actionState, setActionState] = useState<ActionState>({
 - Data display: `StatCard` for headline numbers, `CellStack` for two-line cells, `ProviderBadge` for Vinnet/GotIt, `SampleProgress` for sample progress, `UserAvatar` for people. Provider colours come from `PROVIDER_STYLES` in `config/ThemeConfig.ts`.
 - Icons: prefer `@mui/icons-material` or `@phosphor-icons/react`.
 
+### Unsaved Changes
+- A page with a long form calls `useUnsavedChanges(dirty)` and shows its question in a `ConfirmDialog`. It needs the data router in `App.tsx`; do not go back to `<BrowserRouter>`.
+
 ### State Management
 - No Redux. Local state + custom hooks only.
 - Server state uses plain Axios inside hooks (not React Query), following the existing `ActionState` pattern.
 
 ### Testing
-- `frontend/e2e/app.spec.ts` drives the real UI against `e2e/support/mockApi.ts` with a fixed clock. A test fails on any console error, so React/MUI warnings about props, keys or nesting count as failures.
-- When a page calls a new endpoint, add its response to `mockApi.ts`. When you add a page or change a flow, extend `app.spec.ts` and `capture()` the screen.
+- `frontend/e2e/*.spec.ts` (`app.spec.ts`, and `quotation.spec.ts` for the quotation page) drive the real UI against `e2e/support/mockApi.ts` with a fixed clock. A test fails on any console error, so React/MUI warnings about props, keys or nesting count as failures.
+- When a page calls a new endpoint, add its response to `mockApi.ts`. When you add a page or change a flow, extend the matching spec and `capture()` the screen.
 - CI (`.github/workflows/frontend.yml`) runs lint, build and e2e on every PR that touches `frontend/`; these must pass. It also screenshots the base branch and the PR and compares them; changes show up as a warning, with before/after images in the `visual-diff` artifact.
 
 ## Backend Conventions
@@ -169,13 +172,16 @@ const [actionState, setActionState] = useState<ActionState>({
 
 ## Quotations
 
-- `QuotationWorkflow` is the only place that changes a quotation. Steps (submit, FM confirm, approve, withdraw) are declared in `STEPS` with their roles and status moves; each one locks the row, checks it and writes a `quotation_events` row. Do not update `status` anywhere else. A refused step throws `QuotationException` (JSON answer with its status).
+- `QuotationWorkflow` is the only place that changes a quotation. Steps (submit, FM confirm, approve, withdraw) are declared in `STEPS` with their roles and status moves; each one locks the row, checks it and writes a `quotation_events` row. Do not update `status` anywhere else. A refused step throws `QuotationException` (JSON answer with its status). A step the version is no longer in the right status for answers 409, not 403: the frontend sends every 403 to the error page.
 - New versions start through `Quotation::startVersion()`, which numbers them under a project lock (`project_id` + `version` is unique).
 - Whoever created a version cannot approve it. The project's code, name, platform and objectives are taken from the quotation on approval, never from a draft: survey links look a project up by code and name. Operations and estimated cost are locked once approved.
 - Feedback is one row per comment in `quotation_feedbacks`; the old JSON column `quotations.feedbacks` is only kept as a backup.
 - The quotation, operations and template routes need `ensureProjectMember` (Admins pass) on top of the role check.
 - The form comes from `storage/schema/quotation_template.xlsx`. Its `required` column is enforced on submit (`QuotationTemplateService::missingRequired`), so set it to 1 only for what is really needed; drafts may be incomplete. For repeater columns it applies when a row is added.
 - A submitted version keeps its form in `schema_snapshot`; drafts follow the current template. Never rename a `field_name` that has data: change the label instead. Run `php artisan quotation:check-template` (`--file=` for a copy) after editing the Excel file.
+- The page (`pages/Project/Quotation/`) is drawn from the template; no field is named in the components. `quotationSchema.ts` holds the pure rules (sections, missing fields, comparing versions, dependent choices) and is the only place with special field names; `missingFields` mirrors `missingRequired`, so change both together. `SchemaDocument` is the read view and `SchemaForm` the edit form; Operations uses the same two.
+- The draft being edited lives in `Quotation.tsx`, not in the tabs. The project type decides the form, so changing it asks first and then loads the form of that type. Saved text from the editor is shown through `RichText`, never as raw HTML.
+- Operations and estimated cost belong to one version and are not copied to a new one.
 
 ## Working with External Payment Providers
 

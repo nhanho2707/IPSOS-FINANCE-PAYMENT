@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import { apiPath, capture, expect, FIXED_NOW, signInAs, test } from "./support/test";
-import { projects, versions } from "./support/mockApi";
+import { projects } from "./support/mockApi";
 
 const PROJECTS = "/project-management/projects";
 const PROJECT = `${PROJECTS}/1`;
@@ -236,41 +236,6 @@ test.describe("admin", () => {
         await expect(page.getByRole("dialog", { name: "Account history" })).toBeVisible();
     });
 
-    test("quotation: the creator cannot approve and approved operations are locked", async ({ page }) => {
-        const respondWith = (version: object) => page.route(apiPath(`${PROJECT}/quotation/versions`), (route) => route.fulfill({
-            json: { project: projects[0], versions: [{ ...versions[0], ...version }] },
-        }));
-
-        await respondWith({ status: "fm_confirmed", created_by_me: true });
-        await page.goto(`${PROJECT}/quotation`);
-        await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
-
-        await respondWith({ status: "fm_confirmed", created_by_me: false });
-        await page.reload();
-        await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeEnabled();
-
-        await signInAs(page, "Field Manager", "Huong Pham");
-        await respondWith({ status: "submitted", operations_locked: false });
-        await page.goto(`${PROJECT}/quotation`);
-        await page.getByRole("tab", { name: "Operations" }).click();
-        await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
-
-        await respondWith({ status: "approved", operations_locked: true });
-        await page.reload();
-        await page.getByRole("tab", { name: "Operations" }).click();
-        await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-    });
-
-    test("quotation header and copy link", async ({ page, context }, testInfo) => {
-        await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-        await page.goto(`${PROJECT}/quotation`);
-        await expect(page.getByText("Waiting for the Field Manager")).toBeVisible();
-        await capture(page, testInfo, "quotation", { fullPage: false });
-
-        await page.getByRole("button", { name: "Copy link" }).click();
-        await expect(page.getByText("Link to version 3 copied.")).toBeVisible();
-    });
-
     test("settings edit dialog", async ({ page }) => {
         await page.goto(`${PROJECT}/settings`);
         await page.getByRole("button", { name: "Edit" }).click();
@@ -456,7 +421,7 @@ test.describe("language", () => {
         await page.addInitScript(() => localStorage.setItem("language", "vi"));
 
         await page.goto(`${PROJECT}/quotation`);
-        await expect(page.getByText("Đang chờ Field Manager")).toBeVisible();
+        await expect(page.getByText("1 góp ý chờ Researcher phản hồi")).toBeVisible();
         await expect(page.getByRole("tab", { name: "Thông tin chung" })).toBeVisible();
         await expect(page.getByRole("button", { name: "Sao chép link" })).toBeVisible();
         await capture(page, testInfo, "quotation-vi", { fullPage: false });

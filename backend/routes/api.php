@@ -63,6 +63,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/set-first-password', [UserController::class, 'setFirstPassword']);
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::get('/notifications/unread-count', [NotificationController::class, 'countUnRead']);
+    Route::put('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+    Route::put('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id');
 
     // ── Admin ──────────────────────────────────────────────
     Route::middleware('ensureUserHasRole:Admin')->group(function () {

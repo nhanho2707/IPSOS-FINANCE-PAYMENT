@@ -4,6 +4,7 @@ import quotationSchema from "../fixtures/quotation_schema.json";
 import operationsSchema from "../fixtures/operations_schema.json";
 import { statisticsInterviews, statisticsSummary } from "./mockStatistics";
 import { quotationEvents, versions } from "./mockQuotation";
+import { notificationPage, notifications } from "./mockNotifications";
 
 type Json = Record<string, unknown>;
 
@@ -213,6 +214,7 @@ export function respond(url: string): unknown {
     if (/versions\/\d+\/operations$/.test(path)) return { data: { id: 1, status: "draft", operations_data: {} }, message: "" };
     if (path.endsWith("/provinces/prices")) return { data: prices };
     if (path.endsWith("/old/provinces")) return { data: PROVINCE_NAMES.map((name, i) => ({ id: i + 1, name })) };
-    if (path.endsWith("/notifications/unread-count")) return { data: 0 };
+    if (path.endsWith("/notifications")) return notificationPage(notifications);
+    if (path.endsWith("/notifications/unread-count")) return { count: notifications.filter((item) => !item.read_at).length };
     return { status_code: 200, data: [], meta: { total: 0, last_page: 1 }, message: "" };
 }

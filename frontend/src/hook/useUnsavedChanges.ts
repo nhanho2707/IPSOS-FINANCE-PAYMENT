@@ -1,12 +1,11 @@
 import { useEffect } from "react";
 import { useBlocker } from "react-router-dom";
 
-// Asks before a page with unsaved changes is left: by a link, the back button, closing the tab or reloading.
-// The sign-in page is let through: when the session has ended nothing can be saved any more.
+// Asks before a page with unsaved changes is left: by a link (one to the same page starts it over too), the back
+// button, closing the tab or reloading. The sign-in page is let through: when the session has ended nothing can be
+// saved any more.
 export function useUnsavedChanges(hasChanges: boolean) {
-    const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-        hasChanges && currentLocation.pathname !== nextLocation.pathname && nextLocation.pathname !== "/login"
-    );
+    const blocker = useBlocker(({ nextLocation }) => hasChanges && nextLocation.pathname !== "/login");
 
     useEffect(() => {
         if (!hasChanges) return;

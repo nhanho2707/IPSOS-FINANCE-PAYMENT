@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { Alert, Box, Button, Drawer, IconButton, MenuItem, Paper, Skeleton, Tab, Tabs, TextField, Typography, useMediaQuery } from "@mui/material";
 import { CalculateOutlined, Close } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
@@ -692,4 +692,12 @@ const Quotation: React.FC = () => {
     );
 };
 
-export default Quotation;
+// Starts over for another project and for a link opened from the page itself, such as a notification about a version.
+const QuotationPage: React.FC = () => {
+    const { projectId } = useProjectContext();
+    const { key } = useLocation();
+
+    return <Quotation key={`${projectId}-${key}`} />;
+};
+
+export default QuotationPage;

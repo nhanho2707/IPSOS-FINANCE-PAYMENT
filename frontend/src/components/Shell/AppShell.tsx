@@ -6,6 +6,7 @@ import logo from "../../assets/img/Ipsos logo.png";
 import CommandPalette, { CommandPaletteMode } from "./CommandPalette";
 import Kbd, { SEARCH_SHORTCUT_LABEL } from "./Kbd";
 import { useTranslation } from "react-i18next";
+import NotificationBell from "./NotificationBell";
 import UserMenu from "./UserMenu";
 
 const SIDEBAR_WIDTH = 248;
@@ -187,6 +188,7 @@ const AppShell: React.FC<AppShellProps> = ({ sidebar, mobileTitle, children }) =
             </Box>
 
             <Box sx={{ px: isCollapsed ? 1 : 1.5, py: 1, borderTop: 1, borderColor: "divider", flexShrink: 0 }}>
+                {!isMobile && <NotificationBell placement="sidebar" collapsed={isCollapsed} />}
                 <UserMenu collapsed={isCollapsed} />
             </Box>
         </Box>
@@ -250,6 +252,7 @@ const AppShell: React.FC<AppShellProps> = ({ sidebar, mobileTitle, children }) =
                         <IconButton aria-label={t("nav.shell.search")} onClick={() => openPalette("search")}>
                             <Search />
                         </IconButton>
+                        <NotificationBell placement="header" />
                     </Box>
                 )}
 

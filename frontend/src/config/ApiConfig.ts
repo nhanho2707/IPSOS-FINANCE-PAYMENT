@@ -115,7 +115,9 @@ export const ApiConfig = {
     updateAccountStatus: `${host}/api/users/{userId}/status`,
     viewAccountAuditLogs: `${host}/api/users/{userId}/audit-logs`,
     viewNotifications: `${host}/api/notifications`,
-    countUnRead: `${host}/api/notifications/unread-count`
+    countUnRead: `${host}/api/notifications/unread-count`,
+    readNotification: `${host}/api/notifications/{id}/read`,
+    readAllNotifications: `${host}/api/notifications/read-all`
   },
   minicati: {
     showBatches: `${host}/api/project-management/projects/{projectId}/mini-cati/batches/show`,

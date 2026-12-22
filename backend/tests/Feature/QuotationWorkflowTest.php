@@ -23,6 +23,7 @@ class QuotationWorkflowTest extends TestCase
         '2026_12_22_000001_create_quotation_events_table',
         '2026_12_22_000002_create_quotation_feedbacks_table',
         '2026_12_22_000003_add_snapshot_and_unique_version_to_quotations_table',
+        '2026_12_22_000004_add_data_to_notifications_table',
     ];
 
     protected function setUp(): void
@@ -342,6 +343,97 @@ class QuotationWorkflowTest extends TestCase
         $this->assertSame([1 => 1, 2 => 2, 3 => 3], DB::table('quotations')->pluck('version', 'id')->all());
         $this->assertSame(['created', 'approved'], DB::table('quotation_events')->where('quotation_id', 1)->orderBy('id')->pluck('action')->all());
         $this->assertSame(['created', 'renumbered'], DB::table('quotation_events')->where('quotation_id', 3)->orderBy('id')->pluck('action')->all());
+    }
+
+    public function test_everyone_on_the_project_is_told_about_a_step_except_whoever_did_it(): void
+    {
+        $this->migrate();
+        DB::table('roles')->insert(['id' => 4, 'name' => 'Scripter']);
+        DB::table('users')->insert([
+            ['id' => 6, 'name' => 'Sam Scripter', 'email' => 'user6@example.com', 'password' => 'x', 'is_active' => true],
+            ['id' => 7, 'name' => 'Left Company', 'email' => 'user7@example.com', 'password' => 'x', 'is_active' => false],
+        ]);
+        DB::table('user_details')->insert([['user_id' => 6, 'role_id' => 4], ['user_id' => 7, 'role_id' => 2]]);
+        DB::table('project_permissions')->insert([['project_id' => 1, 'user_id' => 6], ['project_id' => 1, 'user_id' => 7]]);
+        $id = $this->draft();
+
+        $this->assertSame(0, DB::table('notifications')->count(), 'a new draft is not announced');
+
+        $this->as(self::CREATOR)->step($id, 'submit')->assertOk();
+        $this->assertSame([self::COLLEAGUE, self::FIELD_MANAGER], $this->notified('quotation_submitted'));
+
+        $this->as(self::FIELD_MANAGER)->step($id, 'confirm-fm')->assertOk();
+        $this->assertSame([self::CREATOR, self::COLLEAGUE], $this->notified('quotation_fm_confirmed'));
+
+        $this->as(self::CREATOR)->postJson($this->url("{$id}/withdraw"), ['reason' => 'Thêm tỉnh'])->assertOk();
+        $this->postJson($this->url("{$id}/withdraw"))->assertOk();
+        $this->assertSame([2, 2, 3, 3], $this->notified('quotation_withdrawn'));
+
+        // The Field Manager never saw the draft, so its removal says nothing to them.
+        $this->deleteJson($this->url("{$id}/destroy"))->assertOk();
+        $this->assertSame([self::COLLEAGUE], $this->notified('quotation_deleted'));
+
+        $list = $this->as(self::FIELD_MANAGER)->getJson('/api/notifications')->assertOk()->json();
+        $this->assertSame(['quotation_withdrawn', 'quotation_withdrawn', 'quotation_submitted'], array_column($list['data'], 'type'));
+        $this->assertSame('Thêm tỉnh', $list['data'][1]['data']['note']);
+        $this->assertSame(['actor' => 'Quang Le', 'version' => 1, 'internal_code' => 'VN2604', 'project_name' => 'OLD NAME'], $list['data'][2]['data']);
+        $this->assertSame("/project-management/projects/1/quotation?version={$id}", $list['data'][2]['url']);
+        $this->assertSame(3, $list['meta']['unread']);
+    }
+
+    public function test_an_admin_who_created_a_version_without_being_assigned_is_told_too(): void
+    {
+        $this->migrate();
+        $id = $this->draft(self::ADMIN, 'submitted');
+
+        $this->as(self::FIELD_MANAGER)->step($id, 'confirm-fm')->assertOk();
+
+        $this->assertSame([self::CREATOR, self::COLLEAGUE, self::ADMIN], $this->notified('quotation_fm_confirmed'));
+    }
+
+    public function test_comments_add_up_in_one_notification_until_it_is_read(): void
+    {
+        $this->migrate();
+        $id = $this->draft();
+        $this->as(self::CREATOR)->step($id, 'submit')->assertOk();
+
+        $comment = fn (string $section, string $content) => $this->as(self::FIELD_MANAGER)
+            ->putJson($this->url("{$id}/feedback"), ['section' => $section, 'content' => $content])->assertOk();
+        $mine = fn () => collect($this->as(self::CREATOR)->getJson('/api/notifications')->assertOk()->json('data'))->where('type', 'quotation_feedback_added')->values();
+
+        $comment('project_information', 'Which client?');
+        $this->assertSame('Thông tin dự án', $mine()[0]['data']['section']);
+
+        $comment('target_group', 'Too broad');
+        $comment('target_group', 'Still too broad');
+        $this->assertCount(1, $mine());
+        $this->assertSame([3, 'Still too broad'], [$mine()[0]['data']['count'], $mine()[0]['data']['note']]);
+
+        $this->putJson("/api/notifications/{$mine()[0]['id']}/read")->assertOk()->assertJsonPath('count', 0);
+        $comment('project_information', 'And the pitch number?');
+        $this->assertCount(2, $mine());
+        $this->assertArrayNotHasKey('count', $mine()[0]['data']);
+        // Someone who has read nothing still has one.
+        $this->assertSame(1, DB::table('notifications')->where(['user_id' => self::COLLEAGUE, 'type' => 'quotation_feedback_added'])->count());
+    }
+
+    public function test_notifications_belong_to_one_user(): void
+    {
+        $this->migrate();
+        $id = $this->draft();
+        $this->as(self::CREATOR)->step($id, 'submit')->assertOk();
+        $theirs = DB::table('notifications')->where('user_id', self::COLLEAGUE)->value('id');
+
+        $this->as(self::FIELD_MANAGER)->putJson("/api/notifications/{$theirs}/read")->assertNotFound();
+        $this->putJson('/api/notifications/read-all')->assertOk()->assertJsonPath('count', 0);
+        $this->as(self::COLLEAGUE)->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('count', 1);
+        $this->getJson('/api/notifications?per_page=500')->assertUnprocessable();
+    }
+
+    /** @return list<int> */
+    private function notified(string $type): array
+    {
+        return DB::table('notifications')->where('type', $type)->orderBy('user_id')->pluck('user_id')->map(fn ($id) => (int) $id)->all();
     }
 
     private function as(int $userId): self

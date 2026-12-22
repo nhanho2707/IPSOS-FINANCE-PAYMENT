@@ -46,7 +46,7 @@ IPSOS-FINANCE-PAYMENT/
 │       │   └── AccountFieldsConfig.ts
 │       ├── hook/               # Custom hooks: data fetching + state
 │       ├── components/         # Shared UI components
-│       │   ├── Shell/          # AppShell: sidebar nav, user menu, project switcher, ⌘K palette
+│       │   ├── Shell/          # AppShell: sidebar nav, notification bell, user menu, project switcher, ⌘K palette
 │       │   ├── Dialogs/        # FormDialog, ConfirmDialog, GenericDialog, RejectDialog
 │       │   ├── Table/          # ResourceTable, ReusableTable, FilterChip, BulkActionBar, RowActions
 │       │   ├── Modals/
@@ -140,7 +140,7 @@ const [actionState, setActionState] = useState<ActionState>({
 - Server state uses plain Axios inside hooks (not React Query), following the existing `ActionState` pattern.
 
 ### Testing
-- `frontend/e2e/*.spec.ts` (`app.spec.ts`, and `quotation.spec.ts` for the quotation page) drive the real UI against `e2e/support/mockApi.ts` with a fixed clock. A test fails on any console error, so React/MUI warnings about props, keys or nesting count as failures.
+- `frontend/e2e/*.spec.ts` (`app.spec.ts`, plus `quotation.spec.ts` and `notifications.spec.ts`) drive the real UI against `e2e/support/mockApi.ts` with a fixed clock. A test fails on any console error, so React/MUI warnings about props, keys or nesting count as failures.
 - When a page calls a new endpoint, add its response to `mockApi.ts`. When you add a page or change a flow, extend the matching spec and `capture()` the screen.
 - CI (`.github/workflows/frontend.yml`) runs lint, build and e2e on every PR that touches `frontend/`; these must pass. It also screenshots the base branch and the PR and compares them; changes show up as a warning, with before/after images in the `visual-diff` artifact.
 
@@ -182,6 +182,13 @@ const [actionState, setActionState] = useState<ActionState>({
 - The page (`pages/Project/Quotation/`) is drawn from the template; no field is named in the components. `quotationSchema.ts` holds the pure rules (sections, missing fields, comparing versions, dependent choices) and is the only place with special field names; `missingFields` mirrors `missingRequired`, so change both together. `SchemaDocument` is the read view and `SchemaForm` the edit form; Operations uses the same two.
 - The draft being edited lives in `Quotation.tsx`, not in the tabs. The project type decides the form, so changing it asks first and then loads the form of that type. Saved text from the editor is shown through `RichText`, never as raw HTML.
 - Operations and estimated cost belong to one version and are not copied to a new one.
+
+## Notifications
+
+- Every row written to `quotation_events` reaches `QuotationNotifier` (through `QuotationEvent::booted`), which writes one `notifications` row for each active person who can open the quotation, except whoever did it. A new draft is not announced; never create quotation notifications anywhere else.
+- To announce another action: add it to `QuotationNotifier::MESSAGES`, to `nav.notifications.types` in both languages and to `describe()` in `NotificationBell.tsx`. The backend stores what happened in `data`; the page words it in the reader's language, and `message` is only the English fallback.
+- Feedback comments add up in one notification (`data.count`) until it is read.
+- The bell (`components/Shell/NotificationBell.tsx`) reads `NotificationContext`, which checks the unread count every minute while the tab is visible. In-app only, no email.
 
 ## Working with External Payment Providers
 

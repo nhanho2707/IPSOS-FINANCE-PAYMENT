@@ -86,5 +86,30 @@
         "loadError": "Could not load projects. Check your connection and try again.",
         "toMove": "to move",
         "toOpen": "to open"
+    },
+    "notifications": {
+        "title": "Notifications",
+        "labelUnread_one": "Notifications, {{count}} unread",
+        "labelUnread_other": "Notifications, {{count}} unread",
+        "unread": "Unread",
+        "readAll": "Mark all as read",
+        "older": "Show older",
+        "none": "No notifications yet",
+        "noneHint": "You will see it here when something happens to a quotation of your projects.",
+        "loadFailed": "Could not load the notifications.",
+        "readFailed": "Could not mark them as read.",
+        "types": {
+            "submitted": "submitted quotation version {{version}} for review",
+            "fmConfirmed": "confirmed the review of quotation version {{version}}",
+            "approved": "approved quotation version {{version}}",
+            "withdrawn": "withdrew quotation version {{version}}",
+            "deleted": "deleted the draft quotation version {{version}}",
+            "feedback": "gave feedback on {{section}} (quotation version {{version}})",
+            "feedbackMany_one": "gave {{count}} comment on quotation version {{version}}",
+            "feedbackMany_other": "gave {{count}} comments on quotation version {{version}}",
+            "answer": "answered the feedback on {{section}} (quotation version {{version}})",
+            "answerMany_one": "answered {{count}} comment on quotation version {{version}}",
+            "answerMany_other": "answered {{count}} comments on quotation version {{version}}"
+        }
     }
 }

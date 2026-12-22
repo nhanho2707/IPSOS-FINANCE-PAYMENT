@@ -9,6 +9,7 @@ import {
   Navigate,
 } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
+import { NotificationProvider } from "./contexts/NotificationContext";
 
 import axios from "axios";
 import DefaultLayout from "./Layouts/DefaultLayout";
@@ -57,6 +58,7 @@ axios.defaults.headers.common["X-CSRF-TOKEN"] = csrfToken;
 const AppRoutes: React.FC = () => {
   return (
         <AuthProvider>
+        <NotificationProvider>
           <Routes>
             {/* ================= PUBLIC ROUTES ================= */}
             <Route path="/" element={<Login />} />
@@ -164,6 +166,7 @@ const AppRoutes: React.FC = () => {
                 />
               } /> 
           </Routes>
+        </NotificationProvider>
         </AuthProvider>
   );
 };

@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Exceptions\QuotationException;
-use App\Models\Notification;
 use App\Models\Project;
 use App\Models\Quotation;
 use App\Models\QuotationFeedback;
@@ -13,7 +12,8 @@ use Illuminate\Support\Str;
 
 /**
  * The only place that moves a quotation from one status to the next. A new step is a new entry in STEPS
- * (plus its own condition, if it has one); each step locks the row, checks it and records an event.
+ * (plus its own condition, if it has one); each step locks the row, checks it and records an event,
+ * which also tells the people on the project (QuotationNotifier).
  *
  * A version in the wrong status answers 409, not 403: the frontend sends every 403 to its "no permission" page.
  */
@@ -31,21 +31,18 @@ class QuotationWorkflow
                 Quotation::STATUS_REJECTED => Quotation::STATUS_SUBMITTED,
             ],
             'refusal' => 'Only a draft can be submitted.',
-            'notify' => ['quotation_submitted', 'submitted'],
         ],
         'confirm_fm' => [
             'event' => 'fm_confirmed',
             'roles' => self::REVIEWER_ROLES,
             'moves' => [Quotation::STATUS_SUBMITTED => Quotation::STATUS_FM_CONFIRMED],
             'refusal' => 'Only submitted quotations can be confirmed by FM.',
-            'notify' => ['quotation_fm_confirmed', 'confirmed by FM'],
         ],
         'approve' => [
             'event' => 'approved',
             'roles' => self::EDITOR_ROLES,
             'moves' => [Quotation::STATUS_FM_CONFIRMED => Quotation::STATUS_APPROVED],
             'refusal' => 'Only FM-confirmed quotations can be approved.',
-            'notify' => null,
         ],
         // One step back at a time: a confirmed version needs the Field Manager to review it again.
         'withdraw' => [
@@ -56,7 +53,6 @@ class QuotationWorkflow
                 Quotation::STATUS_FM_CONFIRMED => Quotation::STATUS_SUBMITTED,
             ],
             'refusal' => 'Only submitted or FM-confirmed quotations can be withdrawn.',
-            'notify' => ['quotation_withdrawn', 'withdrawn'],
         ],
     ];
 
@@ -249,10 +245,6 @@ class QuotationWorkflow
             $quotation->update($prepare($quotation) + ['status' => $to]);
             $quotation->recordEvent($step['event'], $user->id, ['from_status' => $from, 'to_status' => $to, 'note' => $note]);
 
-            if ($step['notify']) {
-                $this->notifyMembers($quotation, $user, ...$step['notify']);
-            }
-
             return $quotation;
         });
     }
@@ -378,21 +370,5 @@ class QuotationWorkflow
             'planned_field_start' => $details?->planned_field_start,
             'planned_field_end' => $details?->planned_field_end,
         ];
-    }
-
-    private function notifyMembers(Quotation $quotation, User $user, string $type, string $verb): void
-    {
-        $project = $quotation->project;
-
-        foreach ($project->projectPermissions as $member) {
-            Notification::create([
-                'user_id' => $member->id,
-                'project_id' => $project->id,
-                'created_by' => $user->id,
-                'type' => $type,
-                'message' => "Quotation v{$quotation->version} {$verb} for {$project->internal_code} - {$project->project_name}",
-                'url' => "/project-management/projects/{$project->id}/quotation",
-            ]);
-        }
     }
 }

@@ -82,6 +82,18 @@ export function formatTime(value: DateInput): string {
     return toDate(value)?.format("HH:mm") ?? "—";
 }
 
+// "5 minutes ago" for the last day, the date and time before that.
+export function formatTimeAgo(value: DateInput, now: Dayjs = dayjs()): string {
+    const date = toDate(value);
+    if (!date) return "—";
+    const minutes = now.diff(date, "minute");
+    if (minutes >= 24 * 60) return formatDateTime(date);
+
+    const relative = new Intl.RelativeTimeFormat(i18n.language);
+    // A clock that is slightly behind the server's must not say "in 1 minute".
+    return minutes < 60 ? relative.format(-Math.max(1, minutes), "minute") : relative.format(-Math.floor(minutes / 60), "hour");
+}
+
 export function formatDateRange(from: DateInput, to: DateInput): string | null {
     const start = toDate(from);
     const end = toDate(to);

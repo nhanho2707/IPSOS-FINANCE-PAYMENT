@@ -86,5 +86,30 @@
         "loadError": "Không tải được danh sách dự án. Kiểm tra kết nối rồi thử lại.",
         "toMove": "để di chuyển",
         "toOpen": "để mở"
+    },
+    "notifications": {
+        "title": "Thông báo",
+        "labelUnread_one": "Thông báo, {{count}} chưa đọc",
+        "labelUnread_other": "Thông báo, {{count}} chưa đọc",
+        "unread": "Chưa đọc",
+        "readAll": "Đánh dấu tất cả đã đọc",
+        "older": "Xem cũ hơn",
+        "none": "Chưa có thông báo",
+        "noneHint": "Khi báo giá của dự án bạn phụ trách có cập nhật, bạn sẽ thấy ở đây.",
+        "loadFailed": "Không tải được thông báo.",
+        "readFailed": "Không đánh dấu đã đọc được.",
+        "types": {
+            "submitted": "đã gửi báo giá phiên bản {{version}} để xem xét",
+            "fmConfirmed": "đã xác nhận xem xong báo giá phiên bản {{version}}",
+            "approved": "đã duyệt báo giá phiên bản {{version}}",
+            "withdrawn": "đã rút báo giá phiên bản {{version}}",
+            "deleted": "đã xoá bản nháp báo giá phiên bản {{version}}",
+            "feedback": "đã góp ý nhóm {{section}} (báo giá phiên bản {{version}})",
+            "feedbackMany_one": "đã gửi {{count}} góp ý cho báo giá phiên bản {{version}}",
+            "feedbackMany_other": "đã gửi {{count}} góp ý cho báo giá phiên bản {{version}}",
+            "answer": "đã phản hồi góp ý nhóm {{section}} (báo giá phiên bản {{version}})",
+            "answerMany_one": "đã phản hồi {{count}} góp ý của báo giá phiên bản {{version}}",
+            "answerMany_other": "đã phản hồi {{count}} góp ý của báo giá phiên bản {{version}}"
+        }
     }
 }

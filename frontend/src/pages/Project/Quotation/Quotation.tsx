@@ -60,6 +60,8 @@ const Quotation: React.FC = () => {
             saveFeedbackResponse
     } = useQuotation(Number(id));
 
+    const canEditOperations = !canMutate && !selectedVersion?.operations_locked;
+
     const { selectedOperations, 
             actionState: operationsActionState, 
             addOperations, 
@@ -78,16 +80,16 @@ const Quotation: React.FC = () => {
     const [ openCloneNewVersion, setOpenCloneNewVersion ] = useState<boolean>(false);
     const [ selectedCloneVersion, setSelectedCloneVersion ] = useState<QuotationVersionData | null>(null);
 
-    const loadQuotationSchema = useCallback(async (projectType?: string) => {
+    const loadQuotationSchema = useCallback(async (params: { project_type?: string; version_id?: number } = {}) => {
         try {
             const token = localStorage.getItem('authToken');
-            let url = ApiConfig.project.getQuotationSchema.replace("{projectId}", projectId.toString());
-            if (projectType) url += `?project_type=${encodeURIComponent(projectType)}`;
+            const url = ApiConfig.project.getQuotationSchema.replace("{projectId}", projectId.toString());
             const response = await axios.get(url, {
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`
                 },
+                params,
             });
             setQuotationSchema(response.data);
         } catch (error: any) {
@@ -117,19 +119,11 @@ const Quotation: React.FC = () => {
         if (versions.length === 0) loadQuotationSchema();
     }, [loadQuotationSchema]);
 
-    // Reload schema with the selected version's own project_type when switching versions
+    // Each version has its own form: a submitted one keeps the form it was submitted with.
     useEffect(() => {
         if (!selectedVersion) return;
-        const projectTypes = selectedVersion.quotation_data?.project_types;
-        let type: string | undefined;
-        if (Array.isArray(projectTypes) && projectTypes.length > 0) {
-            const first = projectTypes[0];
-            type = typeof first === 'object' ? (first as any)?.label : first;
-        } else if (typeof projectTypes === 'string') {
-            type = projectTypes;
-        }
-        loadQuotationSchema(type);
-    }, [selectedVersion?.id]);
+        loadQuotationSchema({ version_id: selectedVersion.id });
+    }, [selectedVersion?.id, selectedVersion?.status]);
 
     useEffect(() => {
         loadOperationSchema();
@@ -242,15 +236,7 @@ const Quotation: React.FC = () => {
     const handleCancel = () => {
         setIsEditing(false);
         setFormKey(formKey + 1);
-        const projectTypes = selectedVersion?.quotation_data?.project_types;
-        let type: string | undefined;
-        if (Array.isArray(projectTypes) && projectTypes.length > 0) {
-            const first = projectTypes[0];
-            type = typeof first === 'object' ? (first as any)?.label : first;
-        } else if (typeof projectTypes === 'string') {
-            type = projectTypes;
-        }
-        loadQuotationSchema(type);
+        if (selectedVersion) loadQuotationSchema({ version_id: selectedVersion.id });
     }
 
     const handleRemove = () => {
@@ -430,7 +416,7 @@ const Quotation: React.FC = () => {
                     initialData={selectedVersion?.quotation_data}
                     isEditting={versions?.length === 0 ? true : isEditing}
                     onSubmit={handleSaveVersion}
-                    onProjectTypeChange={loadQuotationSchema}
+                    onProjectTypeChange={(projectType) => loadQuotationSchema({ project_type: projectType })}
                     feedbacks={selectedVersion?.feedbacks}
                     onFeedbackSave={!canMutate && selectedVersion?.status === 'submitted' ? (section, content) => saveFeedback(section, content) : undefined}
                     onFeedbackResponse={canMutate && selectedVersion?.status === 'submitted' ? (section, status, content) => saveFeedbackResponse(section, status, content) : undefined}
@@ -441,10 +427,10 @@ const Quotation: React.FC = () => {
                     key={`${selectedVersion?.id}-${formKey}`}
                     schema={operationSchema}
                     initialData={selectedOperations?.operations_data}
-                    isEditting={!canMutate}
+                    isEditting={canEditOperations}
                     onSubmit={handleSaveOperations}
                 />
-                {!canMutate && !showEstimatedCost && (
+                {canEditOperations && !showEstimatedCost && (
                     <Button
                         variant="outlined"
                         startIcon={<CalculateIcon />}
@@ -465,10 +451,10 @@ const Quotation: React.FC = () => {
             <TabPanel value={value} index="three">
                 <EstimateCostTable
                     value={estimateCostItems}
-                    isEditing={!canMutate}
+                    isEditing={canEditOperations}
                     onChange={setEstimateCostItems}
                 />
-                {!canMutate && (
+                {canEditOperations && (
                     <Box sx={{ mt: 2, display: 'flex', gap: 1 }}>
                         <Button
                             variant="contained"

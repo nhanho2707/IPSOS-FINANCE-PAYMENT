@@ -24,7 +24,8 @@
         "copyLink": "Copy link",
         "cancelEditing": "Cancel editing",
         "edit": "Edit",
-        "more": "More quotation actions"
+        "more": "More quotation actions",
+        "ownVersion": "You created this version, so someone else has to approve it."
     },
     "page": {
         "linkCopied": "Link to version {{version}} copied.",
@@ -42,7 +43,7 @@
         "approve": {
             "title": "Approve version",
             "confirm": "Approve",
-            "message": "Are you sure you want to approve this version?"
+            "message": "Approve this version? The project's code, name, platform and objectives are updated from it, and its operations and estimated cost are locked."
         },
         "withdraw": {
             "title": "Withdraw version",

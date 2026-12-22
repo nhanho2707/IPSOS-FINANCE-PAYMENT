@@ -5,9 +5,10 @@ export interface UserDetail {
 };
 
 export interface FeedbackThreadEntry {
+    id?: number;
     type: 'feedback' | 'response';
     content: string | null;
-    user_id: number;
+    user_id: number | null;
     user_name: string;
     created_at: string;
     // only present when type === 'response'
@@ -23,6 +24,10 @@ export interface QuotationVersionData {
     status: string,
     quotation_data: any,
     feedbacks: FeedbacksMap,
+    // Whoever created a version cannot approve it.
+    created_by_me: boolean,
+    // Operations and estimated cost are frozen once the version is approved.
+    operations_locked: boolean,
     created_user: UserDetail | null,
     created_at: Date | null,
     fm_confirmed_user: UserDetail | null,

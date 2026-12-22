@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx";
 import { apiPath, capture, expect, FIXED_NOW, signInAs, test } from "./support/test";
+import { projects, versions } from "./support/mockApi";
 
 const PROJECTS = "/project-management/projects";
 const PROJECT = `${PROJECTS}/1`;
@@ -233,6 +234,31 @@ test.describe("admin", () => {
         await page.getByRole("button", { name: "Actions for nhan.ho@ipsos.com" }).click();
         await page.getByRole("menuitem", { name: "View history" }).click();
         await expect(page.getByRole("dialog", { name: "Account history" })).toBeVisible();
+    });
+
+    test("quotation: the creator cannot approve and approved operations are locked", async ({ page }) => {
+        const respondWith = (version: object) => page.route(apiPath(`${PROJECT}/quotation/versions`), (route) => route.fulfill({
+            json: { project: projects[0], versions: [{ ...versions[0], ...version }] },
+        }));
+
+        await respondWith({ status: "fm_confirmed", created_by_me: true });
+        await page.goto(`${PROJECT}/quotation`);
+        await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+
+        await respondWith({ status: "fm_confirmed", created_by_me: false });
+        await page.reload();
+        await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeEnabled();
+
+        await signInAs(page, "Field Manager", "Huong Pham");
+        await respondWith({ status: "submitted", operations_locked: false });
+        await page.goto(`${PROJECT}/quotation`);
+        await page.getByRole("tab", { name: "Operations" }).click();
+        await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+
+        await respondWith({ status: "approved", operations_locked: true });
+        await page.reload();
+        await page.getByRole("tab", { name: "Operations" }).click();
+        await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
     });
 
     test("quotation header and copy link", async ({ page, context }, testInfo) => {

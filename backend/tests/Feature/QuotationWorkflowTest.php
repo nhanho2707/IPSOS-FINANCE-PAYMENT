@@ -1,0 +1,386 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Services\TemplateParserService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\TestResponse;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class QuotationWorkflowTest extends TestCase
+{
+    private const CREATOR = 1;
+    private const COLLEAGUE = 2;
+    private const FIELD_MANAGER = 3;
+    private const OUTSIDER = 4;
+    private const ADMIN = 5;
+
+    private const MIGRATIONS = [
+        '2026_12_22_000001_create_quotation_events_table',
+        '2026_12_22_000002_create_quotation_feedbacks_table',
+        '2026_12_22_000003_add_snapshot_and_unique_version_to_quotations_table',
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => ':memory:',
+            'cache.default' => 'array',
+        ]);
+        DB::purge('sqlite');
+
+        $this->createTables();
+
+        DB::table('roles')->insert([
+            ['id' => 1, 'name' => 'Admin'],
+            ['id' => 2, 'name' => 'Researcher'],
+            ['id' => 3, 'name' => 'Field Manager'],
+        ]);
+
+        foreach ([
+            self::CREATOR => ['Quang Le', 2],
+            self::COLLEAGUE => ['Thu Vo', 2],
+            self::FIELD_MANAGER => ['Huong Pham', 3],
+            self::OUTSIDER => ['Minh Do', 2],
+            self::ADMIN => ['Nhan Ho', 1],
+        ] as $id => [$name, $role]) {
+            DB::table('users')->insert(['id' => $id, 'name' => $name, 'email' => "user{$id}@example.com", 'password' => 'x']);
+            DB::table('user_details')->insert(['user_id' => $id, 'role_id' => $role]);
+        }
+
+        DB::table('projects')->insert([
+            ['id' => 1, 'internal_code' => 'VN2604', 'project_name' => 'OLD NAME'],
+            ['id' => 2, 'internal_code' => 'VN2605', 'project_name' => 'OTHER PROJECT'],
+        ]);
+        DB::table('project_details')->insert([['project_id' => 1, 'platform' => 'ifield', 'created_user_id' => self::CREATOR], ['project_id' => 2, 'platform' => 'ifield', 'created_user_id' => self::CREATOR]]);
+
+        foreach ([self::CREATOR, self::COLLEAGUE, self::FIELD_MANAGER] as $userId) {
+            DB::table('project_permissions')->insert(['project_id' => 1, 'user_id' => $userId]);
+        }
+
+        $this->useTemplate();
+    }
+
+    public function test_a_version_goes_from_draft_to_approved_and_each_step_is_in_the_history(): void
+    {
+        $this->migrate();
+        $id = $this->draft();
+
+        $this->as(self::CREATOR)->step($id, 'submit')->assertOk()->assertJsonPath('data.status', 'submitted');
+        $this->as(self::FIELD_MANAGER)->step($id, 'confirm-fm')->assertOk()->assertJsonPath('data.status', 'fm_confirmed');
+        $this->as(self::COLLEAGUE)->step($id, 'approve')->assertOk()->assertJsonPath('data.status', 'approved');
+
+        $events = $this->getJson($this->url('events'))->assertOk()->json('data');
+
+        $this->assertSame(['approved', 'fm_confirmed', 'submitted', 'created'], array_column($events, 'action'));
+        $this->assertSame(['Thu Vo', 'Huong Pham', 'Quang Le', 'Quang Le'], array_column($events, 'user_name'));
+    }
+
+    public function test_the_creator_cannot_approve_their_own_version_not_even_as_admin(): void
+    {
+        $this->migrate();
+
+        foreach ([self::CREATOR, self::ADMIN] as $creator) {
+            $id = $this->draft($creator, status: 'fm_confirmed');
+
+            $this->as($creator)->step($id, 'approve')->assertForbidden();
+            $this->assertSame('fm_confirmed', DB::table('quotations')->where('id', $id)->value('status'));
+        }
+    }
+
+    public function test_the_project_is_renamed_on_approval_not_while_drafting(): void
+    {
+        $this->migrate();
+        $id = $this->draft();
+
+        $this->as(self::CREATOR)->putJson($this->url("{$id}/update"), ['data' => $this->filled()])->assertOk();
+        $this->assertSame('OLD NAME', DB::table('projects')->where('id', 1)->value('project_name'));
+
+        $this->step($id, 'submit')->assertOk();
+        $this->as(self::FIELD_MANAGER)->step($id, 'confirm-fm')->assertOk();
+        $this->assertSame('OLD NAME', DB::table('projects')->where('id', 1)->value('project_name'));
+
+        $this->as(self::COLLEAGUE)->step($id, 'approve')->assertOk();
+
+        $this->assertSame('BRAND HEALTH', DB::table('projects')->where('id', 1)->value('project_name'));
+        $this->assertSame('OTHER PROJECT', DB::table('projects')->where('id', 2)->value('project_name'));
+        $this->assertSame(['iField', 'other'], [
+            DB::table('project_details')->where('project_id', 1)->value('platform'),
+            DB::table('project_details')->where('project_id', 2)->value('platform') === 'ifield' ? 'other' : 'changed',
+        ]);
+    }
+
+    public function test_a_code_and_name_used_by_another_project_are_refused(): void
+    {
+        $this->migrate();
+        $id = $this->draft();
+        $data = $this->filled();
+        $data['project_information'] = ['internal_code' => 'VN2605', 'project_name' => 'Other project'];
+
+        $this->as(self::CREATOR)->putJson($this->url("{$id}/update"), ['data' => $data])->assertStatus(422);
+    }
+
+    public function test_a_draft_may_be_incomplete_but_submitting_lists_what_the_template_requires(): void
+    {
+        $this->migrate();
+        $id = $this->draft();
+        $data = $this->filled();
+        $data['project_information']['project_name'] = '  ';
+        $data['target_group']['project_objectives'] = '<p><br></p>';
+
+        $this->as(self::CREATOR)->putJson($this->url("{$id}/update"), ['data' => $data])->assertOk();
+
+        $this->step($id, 'submit')
+            ->assertStatus(422)
+            // The CLT-only field is required too, but this is an F2F project.
+            ->assertJsonPath('data.missing', ['Thông tin dự án › Tên Dự án', 'Mục tiêu › Mục tiêu dự án']);
+
+        $this->assertSame('draft', DB::table('quotations')->where('id', $id)->value('status'));
+    }
+
+    public function test_a_submitted_version_keeps_its_form_and_a_draft_follows_the_template(): void
+    {
+        $this->migrate();
+        $submitted = $this->draft();
+        $this->as(self::CREATOR)->step($submitted, 'submit')->assertOk();
+        $draft = $this->draft();
+
+        $this->useTemplate('Tên mới');
+
+        $label = fn (int $id) => $this->getJson("/api/project-management/projects/1/quotation-template?version_id={$id}")
+            ->assertOk()->json('0.fields.1.label');
+
+        $this->assertSame('Tên Dự án (*)', $label($submitted));
+        $this->assertSame('Tên mới', $label($draft));
+
+        $this->postJson($this->url("{$submitted}/withdraw"))->assertOk();
+        $this->assertSame('Tên mới', $label($submitted));
+    }
+
+    public function test_withdrawing_goes_back_one_step_and_keeps_the_reason(): void
+    {
+        $this->migrate();
+        $id = $this->draft(status: 'fm_confirmed');
+
+        $this->as(self::CREATOR)->postJson($this->url("{$id}/withdraw"), ['reason' => 'New sample size'])
+            ->assertOk()->assertJsonPath('data.status', 'submitted');
+        $this->postJson($this->url("{$id}/withdraw"))->assertOk()->assertJsonPath('data.status', 'draft');
+        $this->postJson($this->url("{$id}/withdraw"))->assertForbidden();
+
+        $notes = DB::table('quotation_events')->where('action', 'withdrawn')->orderBy('id')->pluck('note')->all();
+        $this->assertSame(['New sample size', null], $notes);
+    }
+
+    public function test_feedback_is_kept_per_comment_and_blocks_the_confirmation_until_answered(): void
+    {
+        $this->migrate();
+        $id = $this->draft(status: 'submitted');
+
+        $this->as(self::FIELD_MANAGER)->putJson($this->url("{$id}/feedback"), ['section' => 'quota_control', 'content' => 'How many per age group?'])->assertOk();
+        $this->putJson($this->url("{$id}/feedback"), ['section' => 'target_group', 'content' => 'Too broad'])->assertOk();
+        $this->step($id, 'confirm-fm')->assertStatus(422);
+
+        $answer = fn (string $section) => $this->as(self::CREATOR)
+            ->putJson($this->url("{$id}/feedback-response"), ['section' => $section, 'status' => 'resolved', 'content' => 'Done']);
+
+        $answer('quota_control')->assertOk();
+        $answer('unknown')->assertNotFound();
+        $this->as(self::FIELD_MANAGER)->step($id, 'confirm-fm')->assertStatus(422);
+
+        $feedbacks = $answer('target_group')->assertOk()->json('data.feedbacks');
+        $this->assertSame(['feedback', 'response'], array_column($feedbacks['quota_control'], 'type'));
+        $this->assertSame('Huong Pham', $feedbacks['quota_control'][0]['user_name']);
+        $this->assertSame('resolved', $feedbacks['quota_control'][1]['status']);
+
+        $this->as(self::FIELD_MANAGER)->step($id, 'confirm-fm')->assertOk();
+    }
+
+    public function test_operations_are_locked_once_the_version_is_approved(): void
+    {
+        $this->migrate();
+        $payload = ['data' => ['daily_interview_target' => 65, 'target_for_interviewers' => 6, 'interviewers_per_supervisor' => 10, 'estimate_cost' => [['name' => 'Field']]]];
+        $open = $this->draft(status: 'submitted');
+        $approved = $this->draft(status: 'approved');
+        $url = fn (int $id) => "/api/project-management/projects/1/versions/{$id}/operations/store";
+
+        $this->as(self::FIELD_MANAGER)->postJson($url($open), $payload)
+            ->assertOk()->assertJsonPath('data.operations_data.estimate_cost.0.name', 'Field');
+        $this->postJson($url($approved), $payload)->assertForbidden();
+        $this->as(self::CREATOR)->postJson($url($open), $payload)->assertForbidden();
+
+        $this->assertSame([$open], DB::table('operations')->pluck('quotation_id')->map(fn ($id) => (int) $id)->all());
+    }
+
+    public function test_only_members_of_the_project_and_admins_reach_its_quotations(): void
+    {
+        $this->migrate();
+        $id = $this->draft();
+
+        $this->as(self::OUTSIDER)->getJson($this->url('versions'))->assertForbidden();
+        $this->step($id, 'submit')->assertForbidden();
+        $this->as(self::ADMIN)->getJson($this->url('versions'))->assertOk();
+        $this->getJson('/api/project-management/projects/99/quotation/versions')->assertNotFound();
+
+        // A version is only found through its own project.
+        $this->putJson("/api/project-management/projects/2/quotation/{$id}/submit")->assertNotFound();
+        $this->getJson("/api/project-management/projects/2/versions/{$id}/operations")->assertNotFound();
+        $this->step(999, 'approve')->assertNotFound();
+    }
+
+    public function test_the_field_manager_cannot_edit_and_sees_no_drafts(): void
+    {
+        $this->migrate();
+        $draft = $this->draft();
+        $submitted = $this->draft(status: 'submitted');
+
+        $this->as(self::FIELD_MANAGER)->putJson($this->url("{$draft}/update"), ['data' => $this->filled()])->assertForbidden();
+        $this->postJson($this->url("{$submitted}/withdraw"))->assertForbidden();
+        $this->postJson($this->url("{$submitted}/clone"))->assertForbidden();
+        $this->assertSame([$submitted], array_column($this->getJson($this->url('versions'))->json('versions'), 'id'));
+    }
+
+    public function test_new_versions_count_up_and_the_last_draft_is_replaced_when_deleted(): void
+    {
+        $this->migrate();
+        $first = $this->draft();
+
+        $copy = $this->as(self::CREATOR)->postJson($this->url("{$first}/clone"))->assertOk()->json('data');
+        $this->assertSame(2, $copy['version']);
+        $this->assertTrue($copy['created_by_me']);
+        $this->assertSame(['from_version' => 1], json_decode(DB::table('quotation_events')->where('quotation_id', $copy['id'])->value('data'), true));
+
+        $this->deleteJson($this->url("{$copy['id']}/destroy"))->assertOk();
+        $this->deleteJson($this->url("{$first}/destroy"))->assertOk();
+
+        $left = DB::table('quotations')->get();
+        $this->assertCount(1, $left);
+        $this->assertSame('OLD NAME', json_decode($left[0]->data, true)['project_name']);
+        $this->assertSame(2, DB::table('quotation_events')->where('action', 'deleted')->count());
+
+        $this->expectException(\Illuminate\Database\UniqueConstraintViolationException::class);
+        DB::table('quotations')->insert(['project_id' => 1, 'version' => $left[0]->version, 'data' => '{}', 'status' => 'draft', 'created_user_id' => 1]);
+    }
+
+    public function test_the_migrations_keep_old_feedback_and_separate_duplicate_versions(): void
+    {
+        $base = ['project_id' => 1, 'data' => '{}', 'status' => 'approved', 'created_user_id' => self::CREATOR, 'created_at' => '2026-10-01 01:00:00', 'updated_at' => '2026-10-09 01:00:00'];
+        $old = ['content' => 'First note', 'user_id' => 3, 'user_name' => 'Huong Pham', 'updated_at' => '2026-10-02T03:00:00+00:00',
+            0 => ['type' => 'response', 'status' => 'resolved', 'content' => null, 'user_id' => 999, 'user_name' => 'Left Company', 'created_at' => '2026-10-03T03:00:00+00:00']];
+        $new = [['type' => 'feedback', 'content' => 'Second', 'user_id' => 3, 'user_name' => 'Huong Pham', 'created_at' => '2026-10-04T10:00:00+07:00']];
+
+        DB::table('quotations')->insert($base + ['id' => 1, 'version' => 1, 'feedbacks' => json_encode(['target_group' => $old, 'quota_control' => $new]), 'approved_user_id' => 5, 'approved_at' => '2026-10-08 01:00:00']);
+        DB::table('quotations')->insert($base + ['id' => 2, 'version' => 2]);
+        DB::table('quotations')->insert($base + ['id' => 3, 'version' => 2]);
+
+        $this->migrate();
+
+        $rows = DB::table('quotation_feedbacks')->orderBy('id')->get();
+        $this->assertSame(['First note', null, 'Second'], $rows->pluck('content')->all());
+        $this->assertSame(['feedback', 'response', 'feedback'], $rows->pluck('type')->all());
+        $this->assertSame([3, null, 3], $rows->pluck('user_id')->all());
+        $this->assertSame('Left Company', $rows[1]->user_name);
+        $this->assertSame('2026-10-04 03:00:00', $rows[2]->created_at);
+        $this->assertNotNull(DB::table('quotations')->where('id', 1)->value('feedbacks'));
+
+        $this->assertSame([1 => 1, 2 => 2, 3 => 3], DB::table('quotations')->pluck('version', 'id')->all());
+        $this->assertSame(['created', 'approved'], DB::table('quotation_events')->where('quotation_id', 1)->orderBy('id')->pluck('action')->all());
+        $this->assertSame(['created', 'renumbered'], DB::table('quotation_events')->where('quotation_id', 3)->orderBy('id')->pluck('action')->all());
+    }
+
+    private function as(int $userId): self
+    {
+        Sanctum::actingAs(User::findOrFail($userId));
+
+        return $this;
+    }
+
+    private function step(int $id, string $step): TestResponse
+    {
+        return $this->putJson($this->url("{$id}/{$step}"));
+    }
+
+    private function url(string $path): string
+    {
+        return "/api/project-management/projects/1/quotation/{$path}";
+    }
+
+    private function filled(): array
+    {
+        return [
+            'project_information' => ['internal_code' => 'VN2604', 'project_name' => 'Brand health'],
+            'target_group' => ['project_objectives' => '<p>Track the brand</p>'],
+            'fieldwork_design' => ['platform' => 'iField'],
+        ];
+    }
+
+    private function draft(int $creator = self::CREATOR, string $status = 'draft'): int
+    {
+        return \App\Models\Quotation::startVersion(\App\Models\Project::findOrFail(1), $this->filled(), $creator)
+            ->forceFill(['status' => $status])->save() ? (int) DB::table('quotations')->max('id') : 0;
+    }
+
+    private function useTemplate(string $nameLabel = 'Tên Dự án (*)'): void
+    {
+        $field = fn (string $name, string $label, bool $hidden = false) => ['name' => $name, 'label' => $label, 'type' => 'text', 'required' => true, 'hidden' => $hidden];
+
+        $this->mock(TemplateParserService::class, fn ($mock) => $mock->shouldReceive('parse')->andReturn([
+            ['name' => 'project_information', 'label' => 'Thông tin dự án', 'type' => 'section', 'required' => true, 'hidden' => false, 'fields' => [
+                $field('internal_code', 'Project No.'),
+                $field('project_name', $nameLabel),
+                $field('research_type', 'CLT only', hidden: true),
+            ]],
+            ['name' => 'target_group', 'label' => 'Mục tiêu', 'type' => 'section', 'required' => true, 'hidden' => false, 'fields' => [$field('project_objectives', 'Mục tiêu dự án')]],
+        ]));
+    }
+
+    private function migrate(): void
+    {
+        foreach (self::MIGRATIONS as $migration) {
+            (require database_path("migrations/{$migration}.php"))->up();
+        }
+    }
+
+    private function createTables(): void
+    {
+        // The full migration set does not run on SQLite, so build the tables these endpoints touch.
+        $tables = [
+            'roles' => fn (Blueprint $t) => [$t->string('name')],
+            'users' => fn (Blueprint $t) => [$t->string('name'), $t->string('email'), $t->string('password'), $t->boolean('is_active')->default(true)],
+            'user_details' => fn (Blueprint $t) => [$t->foreignId('user_id'), $t->foreignId('role_id')],
+            'projects' => fn (Blueprint $t) => [$t->string('internal_code'), $t->string('project_name'), $t->boolean('disabled')->default(false)],
+            'project_details' => fn (Blueprint $t) => [$t->foreignId('project_id'), $t->string('platform')->nullable(), $t->text('project_objectives')->nullable(), $t->date('planned_field_start')->nullable(), $t->date('planned_field_end')->nullable(), $t->foreignId('created_user_id')->nullable()],
+            'project_permissions' => fn (Blueprint $t) => [$t->foreignId('project_id'), $t->foreignId('user_id')],
+            'project_types' => fn (Blueprint $t) => [$t->string('name')],
+            'project_project_types' => fn (Blueprint $t) => [$t->foreignId('project_id'), $t->foreignId('project_type_id')],
+            'teams' => fn (Blueprint $t) => [$t->string('name')],
+            'project_teams' => fn (Blueprint $t) => [$t->foreignId('project_id'), $t->foreignId('team_id')],
+            'project_provinces' => fn (Blueprint $t) => [$t->foreignId('project_id'), $t->foreignId('province_id')],
+            'project_respondents' => fn (Blueprint $t) => [$t->foreignId('project_id'), $t->string('environment')->nullable()],
+            'project_employees' => fn (Blueprint $t) => [$t->foreignId('project_id'), $t->foreignId('employee_id')],
+            'employees' => fn (Blueprint $t) => [$t->string('employee_id')],
+            'notifications' => fn (Blueprint $t) => [$t->foreignId('user_id'), $t->foreignId('project_id'), $t->foreignId('created_by'), $t->string('type'), $t->text('message'), $t->string('url')->nullable(), $t->timestamp('read_at')->nullable()],
+            'operations' => fn (Blueprint $t) => [$t->foreignId('quotation_id'), $t->json('data'), $t->string('status'), $t->foreignId('created_user_id'), $t->foreignId('updated_user_id')->nullable(), $t->foreignId('approved_user_id')->nullable(), $t->timestamp('approved_at')->nullable()],
+            'quotations' => fn (Blueprint $t) => [
+                $t->foreignId('project_id'), $t->json('data'), $t->json('feedbacks')->nullable(), $t->integer('version'), $t->string('status')->default('draft'),
+                $t->foreignId('created_user_id'), $t->foreignId('updated_user_id')->nullable(), $t->foreignId('submitted_user_id')->nullable(),
+                $t->foreignId('approved_user_id')->nullable(), $t->timestamp('approved_at')->nullable(),
+                $t->foreignId('fm_confirmed_user_id')->nullable(), $t->timestamp('fm_confirmed_at')->nullable(),
+            ],
+        ];
+
+        foreach ($tables as $name => $columns) {
+            Schema::create($name, function (Blueprint $table) use ($columns) {
+                $table->id();
+                $columns($table);
+                $table->timestamps();
+            });
+        }
+    }
+}

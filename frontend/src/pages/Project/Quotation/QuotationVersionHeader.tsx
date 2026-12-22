@@ -85,7 +85,15 @@ const QuotationVersionHeader: React.FC<QuotationVersionHeaderProps> = ({
             return <Button variant="contained" startIcon={<Send />} onClick={onSubmit}>{t("quotation.header.submit")}</Button>;
         }
         if (researcherCanAct && status === "fm_confirmed" && canApprove) {
-            return <Button variant="contained" startIcon={<CheckCircleOutlineOutlined />} onClick={onApprove}>{t("quotation.header.approve")}</Button>;
+            return (
+                <Tooltip title={selectedVersion.created_by_me ? t("quotation.header.ownVersion") : ""}>
+                    <span>
+                        <Button variant="contained" startIcon={<CheckCircleOutlineOutlined />} onClick={onApprove} disabled={selectedVersion.created_by_me}>
+                            {t("quotation.header.approve")}
+                        </Button>
+                    </span>
+                </Tooltip>
+            );
         }
         if (!canMutate && status === "submitted") {
             return (

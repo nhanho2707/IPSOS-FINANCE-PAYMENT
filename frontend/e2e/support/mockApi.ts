@@ -115,10 +115,10 @@ const accounts = ACCOUNT_ROWS.map(([name, email, role, department, isActive, mus
 
 const person = (name: string) => ({ id: name.length, name, email: `${name.toLowerCase().replace(" ", ".")}@ipsos.com` });
 
-const versions = [
-    { id: 3, version: 3, status: "submitted", quotation_data: { project_name: "Vinamilk Brand Health Tracking Q4", internal_code: "VN2604", client_name: "Vinamilk", project_types: ["F2F"] }, feedbacks: {}, created_user: person("Quang Le"), created_at: "2026-10-21T08:20:00Z", fm_confirmed_user: null, fm_confirmed_at: null, approved_user: null, approved_at: null },
-    { id: 2, version: 2, status: "draft", quotation_data: {}, feedbacks: {}, created_user: person("Quang Le"), created_at: "2026-10-18T08:20:00Z", fm_confirmed_user: null, fm_confirmed_at: null, approved_user: null, approved_at: null },
-    { id: 1, version: 1, status: "approved", quotation_data: {}, feedbacks: {}, created_user: person("Quang Le"), created_at: "2026-10-02T08:20:00Z", fm_confirmed_user: person("Huong Pham"), fm_confirmed_at: "2026-10-05T08:20:00Z", approved_user: person("Nhan Ho"), approved_at: "2026-10-06T08:20:00Z" },
+export const versions = [
+    { id: 3, version: 3, created_by_me: false, operations_locked: false, status: "submitted", quotation_data: { project_name: "Vinamilk Brand Health Tracking Q4", internal_code: "VN2604", client_name: "Vinamilk", project_types: ["F2F"] }, feedbacks: {}, created_user: person("Quang Le"), created_at: "2026-10-21T08:20:00Z", fm_confirmed_user: null, fm_confirmed_at: null, approved_user: null, approved_at: null },
+    { id: 2, version: 2, created_by_me: false, operations_locked: false, status: "draft", quotation_data: {}, feedbacks: {}, created_user: person("Quang Le"), created_at: "2026-10-18T08:20:00Z", fm_confirmed_user: null, fm_confirmed_at: null, approved_user: null, approved_at: null },
+    { id: 1, version: 1, created_by_me: false, operations_locked: true, status: "approved", quotation_data: {}, feedbacks: {}, created_user: person("Quang Le"), created_at: "2026-10-02T08:20:00Z", fm_confirmed_user: person("Huong Pham"), fm_confirmed_at: "2026-10-05T08:20:00Z", approved_user: person("Nhan Ho"), approved_at: "2026-10-06T08:20:00Z" },
 ];
 
 const prices = PROVINCE_NAMES.map((name, i) => ({
@@ -130,7 +130,6 @@ const paginated = (data: unknown[], total: number, message: string) => ({
     status_code: 200, message, data, meta: { total, last_page: Math.ceil(total / 10), current_page: 1, per_page: 10 } as Json,
 });
 
-// The oldest deposit predates recording who added it.
 // The oldest deposit predates recording who added it; the 800,000,000 one was a typo, voided.
 const notVoided = { voided_at: null, voided_by: null, void_reason: null };
 const gotitDeposits = [

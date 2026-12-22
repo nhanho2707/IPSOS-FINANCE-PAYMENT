@@ -16,6 +16,7 @@ use App\Http\Resources\ProjectResource;
 use App\Http\Resources\EmployeeResource;
 use App\Models\User;
 use App\Models\Project;
+use App\Models\Quotation;
 use App\Models\ProjectType;
 use App\Models\Team;
 use App\Models\Province;
@@ -283,19 +284,14 @@ class ProjectController extends Controller
                                                     ];
                                                 });
 
-                $project->quotations()->create([
-                    'data' => [
-                        'internal_code' => $internalCode,
-                        'project_name' => $validatedRequest['project_name'],
-                        'project_types' => $projectTypeItems,
-                        'platform' => strtolower($validatedRequest['platform']),
-                        'planned_field_start' => $validatedRequest['planned_field_start'],
-                        'planned_field_end' => $validatedRequest['planned_field_end']
-                    ],
-                    'version' => 1,
-                    'status' => 'draft',
-                    'created_user_id' => $user->id
-                ]);
+                Quotation::startVersion($project, [
+                    'internal_code' => $internalCode,
+                    'project_name' => $validatedRequest['project_name'],
+                    'project_types' => $projectTypeItems->all(),
+                    'platform' => strtolower($validatedRequest['platform']),
+                    'planned_field_start' => $validatedRequest['planned_field_start'],
+                    'planned_field_end' => $validatedRequest['planned_field_end']
+                ], $user->id);
                 
                 DB::commit();
                 

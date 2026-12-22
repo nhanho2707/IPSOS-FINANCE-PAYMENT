@@ -167,6 +167,16 @@ const [actionState, setActionState] = useState<ActionState>({
 - All admin-only routes must have `ensureUserHasRole:Admin` middleware on the backend. Frontend visibility gates alone are not sufficient.
 - Input from external providers (Vinnet, GotIt API responses) must be validated before storing.
 
+## Quotations
+
+- `QuotationWorkflow` is the only place that changes a quotation. Steps (submit, FM confirm, approve, withdraw) are declared in `STEPS` with their roles and status moves; each one locks the row, checks it and writes a `quotation_events` row. Do not update `status` anywhere else. A refused step throws `QuotationException` (JSON answer with its status).
+- New versions start through `Quotation::startVersion()`, which numbers them under a project lock (`project_id` + `version` is unique).
+- Whoever created a version cannot approve it. The project's code, name, platform and objectives are taken from the quotation on approval, never from a draft: survey links look a project up by code and name. Operations and estimated cost are locked once approved.
+- Feedback is one row per comment in `quotation_feedbacks`; the old JSON column `quotations.feedbacks` is only kept as a backup.
+- The quotation, operations and template routes need `ensureProjectMember` (Admins pass) on top of the role check.
+- The form comes from `storage/schema/quotation_template.xlsx`. Its `required` column is enforced on submit (`QuotationTemplateService::missingRequired`), so set it to 1 only for what is really needed; drafts may be incomplete. For repeater columns it applies when a row is added.
+- A submitted version keeps its form in `schema_snapshot`; drafts follow the current template. Never rename a `field_name` that has data: change the label instead. Run `php artisan quotation:check-template` (`--file=` for a copy) after editing the Excel file.
+
 ## Working with External Payment Providers
 
 ### Live and test respondents

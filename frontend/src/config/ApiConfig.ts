@@ -32,7 +32,6 @@ export const ApiConfig = {
 
     //Quotation API
     getQuotationSchema: `${host}/api/project-management/projects/{projectId}/quotation-template`,
-    viewQuotation: `${host}/api/project-management/projects/{projectId}/quotation/{versionId}/view`,
     viewQuotationVersions: `${host}/api/project-management/projects/{projectId}/quotation/versions`,
     addQuotation: `${host}/api/project-management/projects/{projectId}/quotation`,
     updateQuotation: `${host}/api/project-management/projects/{projectId}/quotation/{versionId}/update`,

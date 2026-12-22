@@ -24,7 +24,8 @@
         "copyLink": "Sao chép link",
         "cancelEditing": "Huỷ sửa",
         "edit": "Sửa",
-        "more": "Thao tác báo giá khác"
+        "more": "Thao tác báo giá khác",
+        "ownVersion": "Bạn là người tạo phiên bản này nên cần người khác duyệt."
     },
     "page": {
         "linkCopied": "Đã sao chép link phiên bản {{version}}.",
@@ -42,7 +43,7 @@
         "approve": {
             "title": "Duyệt phiên bản",
             "confirm": "Duyệt",
-            "message": "Bạn có chắc muốn duyệt phiên bản này?"
+            "message": "Duyệt phiên bản này? Mã, tên, nền tảng và mục tiêu của dự án sẽ được cập nhật theo phiên bản này; Operations và Chi phí ước tính sẽ bị khoá."
         },
         "withdraw": {
             "title": "Rút phiên bản",

@@ -135,15 +135,15 @@ Route::middleware('auth:sanctum')->group(function () {
                 Route::put('/batch/{batchId}/update-status', [CATIController::class, 'updateState']);
             });
 
-        Route::middleware('ensureUserHasRole:Admin,Researcher,Field Manager')
+        Route::middleware(['ensureUserHasRole:Admin,Researcher,Field Manager', 'ensureProjectMember'])
             ->prefix('projects/{projectId}')->group(function () {
                 Route::get('/quotation-template', [QuotationTemplateController::class, 'parse']);
 
                 Route::prefix('quotation')->group(function () {
                     Route::get('/versions', [QuotationController::class, 'getQuotationVersions']);
+                    Route::get('/events', [QuotationController::class, 'events']);
                     Route::post('/', [QuotationController::class, 'store']);
                     Route::post('/{versionId}/withdraw', [QuotationController::class, 'withdraw']);
-                    Route::get('/{versionId}/view', [QuotationController::class, 'getQuotation']);
                     Route::put('/{versionId}/update', [QuotationController::class, 'update']);
                     Route::post('/{versionId}/clone', [QuotationController::class, 'cloneVersion']);
                     Route::put('/{versionId}/submit', [QuotationController::class, 'submit']);

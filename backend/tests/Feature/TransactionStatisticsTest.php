@@ -62,6 +62,12 @@ class TransactionStatisticsTest extends TestCase
             $table->string('project_name');
         });
 
+        Schema::create('project_details', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('project_id');
+            $table->string('symphony')->nullable();
+        });
+
         Schema::create('project_respondent_tokens', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('project_respondent_id')->unique();
@@ -92,6 +98,7 @@ class TransactionStatisticsTest extends TestCase
             ['id' => 1, 'internal_code' => 'VN2601', 'project_name' => 'Brand tracker'],
             ['id' => 2, 'internal_code' => 'VN2602', 'project_name' => 'Product test'],
         ]);
+        DB::table('project_details')->insert(['project_id' => 1, 'symphony' => '26041293']);
     }
 
     public function test_split_vinnet_cards_count_as_one_gift_with_the_summed_amount(): void
@@ -432,18 +439,23 @@ class TransactionStatisticsTest extends TestCase
 
         $this->assertCount(4, $sheet);
         $this->assertSame(
-            ['Project code', 'Project name', 'Respondent ID', 'Phone', 'Channel', 'Interviewer ID', 'Interviewer', 'Interview start', 'Interview end', 'Gift received', 'Gift value', 'Wait (minutes)', 'Gift status', 'Offline import', 'Needs review'],
+            ['Project code', 'Symphony', 'Project name', 'Respondent ID', 'Phone', 'Channel', 'Interviewer ID', 'Interviewer', 'Interview start', 'Interview end', 'Gift received', 'Gift value', 'Wait (minutes)', 'Gift status', 'Offline import', 'Needs review'],
             $sheet[0]
         );
+        $this->assertSame('26041293', $sheet[1][1]);
         $this->assertEquals(
-            ['VN2601', 'Brand tracker', 'R1', '090****001', 'vinnet', 'PVV01', 'Nguyen An', '2026-10-01 09:00:00', '2026-10-01 09:30:00', '2026-10-01 09:40:00', 100000, 10, 'success', 'No', 'No'],
+            ['VN2601', '26041293', 'Brand tracker', 'R1', '090****001', 'vinnet', 'PVV01', 'Nguyen An', '2026-10-01 09:00:00', '2026-10-01 09:30:00', '2026-10-01 09:40:00', 100000, 10, 'success', 'No', 'No'],
             $sheet[1]
         );
-        $this->assertSame([null, null, 'failed', 'No', 'No'], array_slice($sheet[2], 10));
-        $this->assertEquals([200000, -20, 'success', 'No', 'Yes'], array_slice($sheet[3], 10));
+        $this->assertSame([null, null, 'failed', 'No', 'No'], array_slice($sheet[2], 11));
+        $this->assertEquals([200000, -20, 'success', 'No', 'Yes'], array_slice($sheet[3], 11));
 
-        $this->assertSame(['R3'], array_column(array_slice($this->export(['view' => 'review']), 1), 2));
-        $this->assertSame(['R3'], array_column(array_slice($this->export(['view' => 'all', 'employee' => 'PVV02']), 1), 2));
+        $this->assertSame(['R3'], array_column(array_slice($this->export(['view' => 'review']), 1), 3));
+        $this->assertSame(['R3'], array_column(array_slice($this->export(['view' => 'all', 'employee' => 'PVV02']), 1), 3));
+
+        // Every project in one file: each row has its own number, or none.
+        $this->createRespondent('gotit', '2026-10-05 14:00:00', '2026-10-05 14:30:00', 2);
+        $this->assertSame(['26041293', '26041293', '26041293', null], array_column(array_slice($this->export(['view' => 'all'], 0), 1), 1));
     }
 
     private function waitBuckets(array $data): array

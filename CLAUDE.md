@@ -209,6 +209,9 @@ const [actionState, setActionState] = useState<ActionState>({
 - It counts every live interview; a gift is a successful Vinnet or GotIt transaction. "To review" is a gift sent more than `REVIEW_TOLERANCE_MINUTES` before the interview ended. Offline imports are left out of the timing figures.
 - Filters live in the URL (`useStatisticsFilters`). Each breakdown ignores the filter on its own dimension, so picking an interviewer, a wait or an hour narrows the other charts.
 
+### Excel exports
+- Backend exports go through `XlsxStreamWriter`. A column headed `Symphony` is always written as text (`TEXT_HEADINGS`), so new exports get it by using that heading; add other codes there.
+
 ### Respondent-facing endpoints
 - The gift routes (`/project-management/vinnet/*`, `/gotit/*`, `/project/*`) have no login; the respondent token is the credential. Looking a gift up again (`check-transaction`) needs the token of the respondent who owns that transaction (`ProjectRespondentTokenService::respondentForTransactionLookup`).
 - Sending a gift holds one per-respondent lock for both providers (`ProjectRespondent::giftLock()`), so a double click cannot buy twice. A respondent whose gift already went out through one provider is refused by the other (`deliveredGiftChannel()`, `status_code` 502, which the survey scripts treat as "gift already recorded"), so re-opening an interview neither buys a second gift nor changes the recorded channel. A refusal sent after the gift was delivered is not recorded either (same code).

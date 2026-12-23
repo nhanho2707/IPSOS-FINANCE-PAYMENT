@@ -11,6 +11,9 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -106,6 +109,32 @@ class TransactionsExportTest extends TestCase
         $cells = $rows[2]->c;
         $this->assertSame('inlineStr', (string) $cells[0]['t']);
         $this->assertSame('D3', (string) $cells[1]['r']);
+    }
+
+    public function test_symphony_is_text_in_every_export_that_has_it(): void
+    {
+        $exports = [
+            new TransactionsExport('2026-10-01', '2026-10-31', 'finance', new VinnetService()),
+            new TransactionsByProjectsExport([1], 'finance', new VinnetService()),
+        ];
+
+        foreach ($exports as $export) {
+            $path = tempnam(sys_get_temp_dir(), 'xlsx_test_');
+            $row = $this->transactionRow([
+                'symphony' => '26041293', 'project_respondent_status' => 'ok', 'reject_message' => null,
+                'location_id' => null, 'environment' => 'live', 'delivery_method' => 'sms',
+            ]);
+            (new XlsxStreamWriter())->write($path, $export->headings(), [$export->map($row)]);
+
+            $sheet = IOFactory::load($path)->getActiveSheet();
+            unlink($path);
+
+            $column = Coordinate::stringFromColumnIndex(array_search('symphony', array_map('strtolower', $export->headings()), true) + 1);
+            $this->assertSame(DataType::TYPE_INLINE, $sheet->getCell("{$column}2")->getDataType());
+            $this->assertSame('26041293', (string) $sheet->getCell("{$column}2")->getValue());
+            $this->assertSame('@', $sheet->getStyle("{$column}2")->getNumberFormat()->getFormatCode());
+            $this->assertContains('50000', array_map('strval', array_filter($sheet->toArray(null, false, false)[1], 'is_numeric')), 'amounts stay numbers');
+        }
     }
 
     public function test_download_streams_every_row_of_the_query(): void

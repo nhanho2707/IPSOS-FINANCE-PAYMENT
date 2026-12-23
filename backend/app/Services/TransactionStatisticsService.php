@@ -126,6 +126,7 @@ class TransactionStatisticsService
     {
         return [
             'Project code',
+            'Symphony',
             'Project name',
             'Respondent ID',
             'Phone',
@@ -146,12 +147,16 @@ class TransactionStatisticsService
     public function exportRows(int $projectId, array $filters, array $options): Generator
     {
         $view = $options['view'] ?? self::VIEW_ALL;
+        $symphony = DB::table('project_details')
+            ->when($projectId !== 0, fn ($query) => $query->where('project_id', $projectId))
+            ->pluck('symphony', 'project_id');
 
         foreach ($this->rows($projectId, $filters, $options['search'] ?? null) as $row) {
             if (!$this->passes($row, $filters) || !$this->inView($row, $view)) continue;
 
             yield [
                 $row['project_code'],
+                $symphony[$row['project_id']] ?? null,
                 $row['project_name'],
                 $row['respondent_id'],
                 $this->maskPhone($row['phone']),

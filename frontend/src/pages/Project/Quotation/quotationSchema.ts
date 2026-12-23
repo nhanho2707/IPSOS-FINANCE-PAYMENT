@@ -3,7 +3,7 @@ import { FeedbacksMap, FeedbackThread, FieldOption, FieldSchema, FormValues } fr
 // The form is drawn from the Excel template, so nothing here lists its fields. The few names below are the
 // fields with a behaviour the template has no column for.
 const PARENT_FIELD: Record<string, string> = { category: "industry", subcategory: "category" };
-const PROJECT_TYPES = ["CLT", "F2F", "HUT", "CATI"];
+export const PROJECT_TYPES = ["CLT", "F2F", "HUT", "CATI"];
 const SUMMED_COLUMNS = ["sample_size_main", "sample_size_booster"];
 export const PROJECT_TYPE_FIELD = "project_types";
 
@@ -90,7 +90,15 @@ export const projectTypeOf = (data: unknown): string | undefined => {
     const values = asRecord(data);
     const design = asRecord(values.fieldwork_design);
     const type = PROJECT_TYPE_FIELD in design ? design[PROJECT_TYPE_FIELD] : values[PROJECT_TYPE_FIELD];
-    return selectedOption(type, [])?.label;
+    return selectedOptions(type, []).map((option) => option.label).find((label) => PROJECT_TYPES.includes(label));
+};
+
+// Sets the type while no form is known yet; placeProjectValues then moves it into its section.
+export const withProjectType = (data: FormValues, type: string): FormValues => {
+    const design = asRecord(data.fieldwork_design);
+    return PROJECT_TYPE_FIELD in design
+        ? { ...data, fieldwork_design: { ...design, [PROJECT_TYPE_FIELD]: [type] } }
+        : { ...data, [PROJECT_TYPE_FIELD]: [type] };
 };
 
 export const htmlToText = (html: string): string => {

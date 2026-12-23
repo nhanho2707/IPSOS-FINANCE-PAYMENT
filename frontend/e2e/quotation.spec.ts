@@ -2,6 +2,7 @@ import { Page } from "@playwright/test";
 import { apiPath, capture, expect, Role, signInAs, test } from "./support/test";
 import { projects } from "./support/mockApi";
 import { versions } from "./support/mockQuotation";
+import schema from "./fixtures/quotation_schema.json";
 
 const PROJECT = "/project-management/projects/1";
 const [submitted, draft] = versions;
@@ -173,6 +174,22 @@ test("changing the project type asks and loads the form of that type", async ({ 
     await page.getByRole("option", { name: "Food & Beverage" }).click();
     await page.getByRole("combobox", { name: "Nhóm sản phẩm" }).click();
     await expect(page.getByRole("option")).toHaveText(["Dairy", "Beer"]);
+});
+
+test("a project without a type asks for it before showing the form", async ({ page }, testInfo) => {
+    const sent = await serveVersions(page, [{ ...draft, quotation_data: { project_name: "F2F_TEST_2024", project_types: [] } } as Partial<Version>]);
+    await page.route((url) => url.pathname.endsWith("/quotation-template") && !url.searchParams.has("project_type"), (route) => route.fulfill({ json: schema.map((field) => ({ ...field, hidden: true })) }));
+    await open(page, "Researcher", "Quang Le");
+
+    await expect(page.getByText("What type of project is this?")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Submit for review" })).toBeDisabled();
+    await capture(page, testInfo, "quotation-choose-type", { fullPage: false });
+
+    await page.getByRole("button", { name: "F2F", exact: true }).click();
+    await expect(page.getByLabel("Tên Dự án")).toHaveValue("F2F_TEST_2024");
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText(/^Saved at/)).toBeVisible();
+    expect((sent[0].body.data as SavedData).fieldwork_design.project_types).toEqual(["F2F"]);
 });
 
 test("a new version is copied and opened for editing", async ({ page }) => {

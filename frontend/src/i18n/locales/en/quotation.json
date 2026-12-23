@@ -35,7 +35,8 @@
         "saveFirst": "Save your changes first",
         "loadingForm": "Loading the form…",
         "missingFields_one": "{{count}} required field is empty",
-        "missingFields_other": "{{count}} required fields are empty"
+        "missingFields_other": "{{count}} required fields are empty",
+        "chooseType": "Choose the project type first"
     },
     "page": {
         "linkCopied": "Link to version {{version}} copied.",
@@ -255,5 +256,10 @@
         "locked": "This version is approved, so its operations and estimated cost are locked. Create a new version to change them.",
         "none": "No operations data yet",
         "noneHint": "The Field Manager fills it in."
+    },
+    "type": {
+        "title": "What type of project is this?",
+        "choose": "The project type decides which fields the quotation has. It can be changed later in the form.",
+        "wait": "The researcher has to choose the project type first."
     }
 }

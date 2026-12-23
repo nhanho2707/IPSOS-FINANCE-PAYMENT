@@ -7,6 +7,9 @@ use App\Models\Quotation;
 
 class QuotationTemplateService
 {
+    // The types the template has a form for. Without one of them every field is hidden.
+    private const PROJECT_TYPES = ['F2F', 'CLT', 'HUT', 'CATI'];
+
     public function __construct(private readonly TemplateParserService $parser)
     {
     }
@@ -18,7 +21,12 @@ class QuotationTemplateService
 
     public function forProject(Project $project, ?string $projectType = null): array
     {
-        return $this->parser->parse(self::path(), $projectType ?? $project->projectTypes()->pluck('name')->implode(','));
+        return $this->parser->parse(self::path(), $projectType ?? $this->knownTypes($project));
+    }
+
+    private function knownTypes(Project $project): string
+    {
+        return $project->projectTypes()->pluck('name')->intersect(self::PROJECT_TYPES)->implode(',');
     }
 
     /**
@@ -31,7 +39,14 @@ class QuotationTemplateService
             return $quotation->schema_snapshot;
         }
 
-        return $this->forProject($quotation->project, $this->projectTypeOf($quotation->data ?? []));
+        $type = $this->projectTypeOf($quotation->data ?? []) ?? $this->knownTypes($quotation->project);
+
+        // Older projects were never given a type. A draft then asks for one; what was already submitted is shown whole.
+        if ($type === '' && !$quotation->isEditable()) {
+            $type = implode(',', self::PROJECT_TYPES);
+        }
+
+        return $this->forProject($quotation->project, $type);
     }
 
     /**
@@ -44,8 +59,13 @@ class QuotationTemplateService
     {
         $data = $quotation->data ?? [];
         $missing = [];
+        $schema = $this->forVersion($quotation);
 
-        foreach ($this->forVersion($quotation) as $field) {
+        if (collect($schema)->every(fn (array $field) => $field['hidden'])) {
+            return ['Loại hình dự án'];
+        }
+
+        foreach ($schema as $field) {
             if ($field['hidden']) {
                 continue;
             }
@@ -93,15 +113,18 @@ class QuotationTemplateService
     {
         $type = self::sectionValue($data, 'fieldwork_design', 'project_types');
 
-        if (is_array($type)) {
-            $type = $type['label'] ?? reset($type);
+        // Stored as a name, an option, or a list of either.
+        $choices = is_array($type) && !isset($type['label']) ? $type : [$type];
+
+        foreach ($choices as $choice) {
+            $name = is_array($choice) ? ($choice['label'] ?? null) : $choice;
+
+            if (in_array($name, self::PROJECT_TYPES, true)) {
+                return $name;
+            }
         }
 
-        if (is_array($type)) {
-            $type = $type['label'] ?? null;
-        }
-
-        return is_string($type) && $type !== '' ? $type : null;
+        return null;
     }
 
     private function label(array $field): string

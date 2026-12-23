@@ -196,6 +196,40 @@ class QuotationWorkflowTest extends TestCase
         $this->assertSame(['F2F', 'CLT'], $asked);
     }
 
+    public function test_a_project_without_a_type_asks_for_one_before_submitting(): void
+    {
+        $this->migrate();
+        $id = $this->draft();
+        $asked = null;
+        $this->mock(TemplateParserService::class, function ($mock) use (&$asked) {
+            $mock->shouldReceive('parse')->andReturnUsing(function (string $path, string $type) use (&$asked) {
+                $asked = $type;
+
+                return [['name' => 'timing', 'label' => 'Timing', 'type' => 'text', 'required' => false, 'hidden' => $type === '']];
+            });
+        });
+        $form = fn () => $this->as(self::CREATOR)->getJson("/api/project-management/projects/1/quotation-template?version_id={$id}")->assertOk();
+        $types = fn (array $types) => DB::table('quotations')->where('id', $id)->update(['data' => json_encode($this->filled() + ['project_types' => $types])]);
+
+        foreach ([[], ['Online']] as $unknown) {
+            $types($unknown);
+            $form();
+            $this->assertSame('', $asked);
+            $this->step($id, 'submit')->assertStatus(422)->assertJsonPath('data.missing', ['Loại hình dự án']);
+        }
+
+        // Versions submitted long ago must stay readable.
+        DB::table('quotations')->where('id', $id)->update(['status' => 'approved']);
+        $form();
+        $this->assertSame('F2F,CLT,HUT,CATI', $asked);
+        DB::table('quotations')->where('id', $id)->update(['status' => 'draft']);
+
+        $types(['Online', 'HUT']);
+        $form();
+        $this->assertSame('HUT', $asked);
+        $this->step($id, 'submit')->assertOk();
+    }
+
     public function test_a_submitted_version_keeps_its_form_and_a_draft_follows_the_template(): void
     {
         $this->migrate();

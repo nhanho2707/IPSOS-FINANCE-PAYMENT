@@ -35,7 +35,8 @@
         "saveFirst": "Hãy lưu thay đổi trước",
         "loadingForm": "Đang tải form…",
         "missingFields_one": "Còn {{count}} trường bắt buộc chưa điền",
-        "missingFields_other": "Còn {{count}} trường bắt buộc chưa điền"
+        "missingFields_other": "Còn {{count}} trường bắt buộc chưa điền",
+        "chooseType": "Hãy chọn loại hình dự án trước"
     },
     "page": {
         "linkCopied": "Đã sao chép link phiên bản {{version}}.",
@@ -255,5 +256,10 @@
         "locked": "Phiên bản này đã duyệt nên Vận hành và Chi phí ước tính bị khoá. Muốn đổi, hãy tạo phiên bản mới.",
         "none": "Chưa có dữ liệu vận hành",
         "noneHint": "Field Manager là người điền phần này."
+    },
+    "type": {
+        "title": "Dự án này thuộc loại hình nào?",
+        "choose": "Loại hình quyết định báo giá có những trường nào. Sau này vẫn đổi được trong form.",
+        "wait": "Researcher cần chọn loại hình dự án trước."
     }
 }

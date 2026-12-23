@@ -30,7 +30,7 @@ import EstimateCostTable, { EstimateCostNode, normalizeNodes } from "./EstimateC
 import { createDefaultEstimateCost } from "./EstimateCostTemplate";
 import {
     asRecord, countChanges, countFilled, countPendingThreads, countRequired, fingerprint, getSectionValues, isBlank, missingFields,
-    placeProjectValues, PROJECT_TYPE_FIELD, sectionAnchor, selectedOption, threadStatus, toSections, withoutBlankRows,
+    placeProjectValues, PROJECT_TYPE_FIELD, PROJECT_TYPES, withProjectType, sectionAnchor, selectedOption, threadStatus, toSections, withoutBlankRows,
 } from "./quotationSchema";
 
 type PageTab = "general" | "operations" | "cost";
@@ -111,6 +111,24 @@ const Quotation: React.FC = () => {
         setExpanded(sections.filter((section, index) => index === 0 || missingFields(section, baseline).length > 0).map((section) => section.name));
         setDraft(baseline);
     }, [editRequested, schema, canMutate, isDraftStatus, sections, baseline]);
+
+    // Without a project type the template shows no field at all, so the type is asked for first.
+    const needsProjectType = schema !== null && sections.length === 0;
+
+    const chooseProjectType = (type: string) => {
+        setDraft(withProjectType(values, type));
+        loadForProjectType(type);
+    };
+
+    // The form of a newly chosen type can have sections the values were not sorted into yet.
+    const hadSections = useRef(false);
+    useEffect(() => {
+        if (sections.length > 0 && !hadSections.current) {
+            setDraft((current) => current && placeProjectValues(sections, current));
+            setExpanded(sections.slice(0, 1).map((section) => section.name));
+        }
+        hadSections.current = sections.length > 0;
+    }, [sections]);
 
     const handleSaveDraft = async () => {
         if (!draft) return;
@@ -433,7 +451,7 @@ const Quotation: React.FC = () => {
                 canManageVersion={selectedVersion.created_by_me || hasRole(user?.role, ROLE_ACCESS.quotationManageAll)}
                 canApprove={canApprove}
                 canConfirm={canReview}
-                submitHint={!schema ? t("quotation.header.loadingForm") : missingCount > 0 ? t("quotation.header.missingFields", { count: missingCount }) : undefined}
+                submitHint={!schema ? t("quotation.header.loadingForm") : needsProjectType ? t("quotation.header.chooseType") : missingCount > 0 ? t("quotation.header.missingFields", { count: missingCount }) : undefined}
                 compareWith={compared ? compareWith : ""}
                 onCompareChange={(id) => {
                     setCompareWith(id);
@@ -467,6 +485,20 @@ const Quotation: React.FC = () => {
                 <EmptyState title={schemaState.message ?? ""} action={<Button variant="outlined" color="inherit" onClick={loadForVersion}>{t("common.actions.retry")}</Button>} />
             ) : !schema ? (
                 <Skeleton variant="rounded" height={320} />
+            ) : needsProjectType ? (
+                <Paper role="tabpanel" elevation={0} sx={{ border: 1, borderColor: "divider", borderRadius: "12px" }}>
+                    <EmptyState
+                        title={t("quotation.type.title")}
+                        description={canMutate ? t("quotation.type.choose") : t("quotation.type.wait")}
+                        action={canMutate && (
+                            <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 1 }}>
+                                {PROJECT_TYPES.map((type) => (
+                                    <Button key={type} variant="outlined" color="inherit" disabled={schemaState.loading} onClick={() => chooseProjectType(type)}>{type}</Button>
+                                ))}
+                            </Box>
+                        )}
+                    />
+                </Paper>
             ) : (
                 <Box role="tabpanel" sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: `210px minmax(0, 1fr)${panelInline ? " 320px" : ""}` }, gap: 2.5, alignItems: "start" }}>
                     <Box sx={{ minWidth: 0, height: { md: "100%" } }}>

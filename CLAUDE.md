@@ -219,6 +219,10 @@ const [actionState, setActionState] = useState<ActionState>({
 - The transactions list and the date export take the provider of each row from the transaction itself (`CASE WHEN pvt.id IS NULL ...`), not from `project_respondents.channel`, which says `other` after a refusal. `php artisan gifts:fix-channels` reports (and with `--apply` corrects) respondents whose channel or refused status contradicts the gift they were delivered.
 - Never log card PINs, voucher links or codes, the secret half of a respondent token, the project `remember_token`, or provider keys (Vinnet merchant key, GotIt API key). Log the public half of a token (`Str::before($token, '.')`) and transaction ids instead.
 
+### CMC Telecom (SMS)
+- `APICMCObject::send_sms()` follows CMC's API document of 30/01/2026. A refusal has no `data`, only `code` and `message`; it comes back as `status` + `statusDescription` and is stored in `sms_status` with its code. It throws only when it is unknown whether the message was sent, and never sends twice. Pass our transaction id as the third argument: CMC keeps it as `id`.
+- It uses plain cURL because Telescope records requests of Laravel's HTTP client, password and card codes included. Create it with `app(APICMCObject::class)` so tests can replace it. Messages are sent without accents (`useUnicode: false`), at most 700 characters.
+
 ### Vinnet (telco top-up)
 - Transactions use RSA-signed payloads. Crypto logic lives in `frontend/src/utils/CryptoCustom.ts`.
 - Merchant key can be rotated via the Finance panel.

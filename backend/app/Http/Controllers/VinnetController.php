@@ -540,11 +540,11 @@ class VinnetController extends Controller
                 'sms_status' => SMSStatus::PENDING
             ]);
 
-            $apiCMCObject = new APICMCObject();
+            $apiCMCObject = app(APICMCObject::class);
 
             try
             {
-                $responseSMSData = $apiCMCObject->send_sms($phoneNumber, $messageCard);
+                $responseSMSData = $apiCMCObject->send_sms($phoneNumber, $messageCard, $payServiceUuid);
 
             } catch(\Exception $e){
                 Log::error("CMC Telecom API Error: " . $e->getMessage());
@@ -581,8 +581,8 @@ class VinnetController extends Controller
                 return response()->json([
                     'status_code' => 997,
                     'transaction_id' => $payServiceUuid,
-                    'message' => SMSStatus::ERROR,
-                    'error' => SMSStatus::ERROR
+                    'message' => SMSStatus::ERROR . ' [' . $responseSMSData['statusDescription'] . ']',
+                    'error' => SMSStatus::ERROR . ' [' . $responseSMSData['statusDescription'] . ']'
                 ], 400);
             }
         }

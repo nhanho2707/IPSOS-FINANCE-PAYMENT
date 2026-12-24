@@ -554,10 +554,10 @@ class GotItController extends Controller
                 'sms_status' => SMSStatus::PENDING
             ]);
             
-            $apiCMCObject = new APICMCObject();
+            $apiCMCObject = app(APICMCObject::class);
 
             try{
-                $responseSMSData = $apiCMCObject->send_sms($phoneNumber, $messageCard);
+                $responseSMSData = $apiCMCObject->send_sms($phoneNumber, $messageCard, $transactionRefId);
             } catch(\Exception $e){
 
                 Log::error("CMC Telecom API Error: " . $e->getMessage());

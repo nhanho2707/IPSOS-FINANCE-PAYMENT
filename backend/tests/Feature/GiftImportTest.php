@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\ProjectGotItVoucherTransaction;
 use App\Models\ProjectRespondent;
 use App\Models\User;
+use App\Services\APICMCObject;
 use App\Services\APIObject;
 use App\Services\VinnetService;
 use Illuminate\Database\Schema\Blueprint;
@@ -62,6 +63,7 @@ class GiftImportTest extends TestCase
                     'voucher_price_id', 'voucher_status', 'voucher_link_group', 'voucher_link_code_group', 'voucher_serial_group',
                 ]),
             ),
+            'project_gotit_sms_transactions' => fn (Blueprint $t) => [$t->foreignId('voucher_transaction_id'), $t->string('transaction_ref_id')->nullable(), $t->string('sms_status')->nullable(), $t->integer('sms_count')->nullable()],
             'project_vinnet_transactions' => fn (Blueprint $t) => array_merge(
                 [$t->foreignId('project_respondent_id'), $t->integer('vinnet_token_order')->nullable(), $t->double('total_amt')->default(0), $t->double('commission')->default(0), $t->double('discount')->default(0), $t->double('payment_amt')->default(0)],
                 array_map(fn ($name) => $t->string($name)->nullable(), [
@@ -227,6 +229,18 @@ class GiftImportTest extends TestCase
 
         $this->send('gotit', 'email')->assertStatus(400)->assertJson(['status_code' => 997, 'message' => ProjectRespondent::ERROR_EMAIL_SEND_FAILED]);
         $this->assertSame(ProjectRespondent::STATUS_RESPONDENT_GIFT_NOT_RECEIVED, DB::table('project_respondents')->value('status'));
+    }
+
+    public function test_a_refused_sms_keeps_the_reason_and_the_voucher_can_be_handed_over(): void
+    {
+        $this->import([['phone_number' => '0903412887', 'price_level' => '100000', 'channel' => 'gotit']])->assertOk();
+        $this->gotitSells(100000);
+        $this->mock(APICMCObject::class)->shouldReceive('send_sms')->once()->with('0903412887', Mockery::pattern('/' . preg_quote(self::LINK, '/') . '/'), 'IPSOS_ref-1')
+            ->andReturn(['status' => '-12', 'statusDescription' => 'Địa chỉ IP không được đăng ký gửi tin [CMC -12]', 'countSms' => 0]);
+
+        $this->assertStringContainsString('CMC -12', $this->send('gotit', 'sms')->assertStatus(400)->assertJson(['status_code' => 997])->json('message'));
+        $this->assertStringContainsString('CMC -12', DB::table('project_gotit_sms_transactions')->value('sms_status'));
+        $this->assertTrue($this->getJson('/api/project-management/projects/1/offline/respondents/show')->json('data.0.can_show_qr'));
     }
 
     public function test_nothing_is_bought_when_the_email_could_not_be_sent(): void

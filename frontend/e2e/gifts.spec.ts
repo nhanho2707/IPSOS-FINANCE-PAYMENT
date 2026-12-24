@@ -95,3 +95,82 @@ test("a gift is sent the way the file says and its QR code can be shown", async 
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("https://v.gotit.vn/AbCd1234");
     await capture(page, testInfo, "gifts-qr", { fullPage: false });
 });
+
+test("respondents are added by hand one after the other", async ({ page, consoleErrors }, testInfo) => {
+    const sent: Record<string, string>[] = [];
+    await page.route(apiPath(`${PROJECT}/offline/respondents/store`), (route) => {
+        const [row] = route.request().postDataJSON().project_respondents;
+        sent.push(row);
+        return row.phone_number === "0911111111"
+            ? route.fulfill({ status: 422, json: { errors: [{ row: 2, type: "DUPLICATE_PHONE_NUMBER", respondent_id: null }] } })
+            : route.fulfill({ json: { imported_count: 1, live_count: 1, test_count: 0 } });
+    });
+    await page.goto(`${PROJECT}/gifts`);
+    await page.getByRole("button", { name: "Add respondent" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add respondent" });
+
+    await dialog.getByRole("button", { name: "Add respondent" }).click();
+    await expect(dialog.getByText("Invalid phone number")).toBeVisible();
+    expect(sent).toHaveLength(0);
+
+    await dialog.getByLabel("Phone number").fill("0903 412 887");
+    await dialog.getByLabel("Gift value (VND)").fill("85000");
+    await expect(dialog.getByText("The amount must be a multiple of 10,000 VND, up to 5,000,000")).toBeVisible();
+    await dialog.getByLabel("Gift value (VND)").fill("100000");
+    await dialog.getByLabel("Delivery").click();
+    await page.getByRole("option", { name: "QR code" }).click();
+    await dialog.getByLabel("Note (optional)").fill("Bổ sung mẫu");
+    await capture(page, testInfo, "gifts-add", { fullPage: false });
+    await dialog.getByRole("button", { name: "Add and continue" }).click();
+    await expect(page.getByText("Added 0903 412 887, 100,000 ₫. Not sent yet.")).toBeVisible();
+
+    // Ready for the next phone number, with the same gift.
+    await expect(dialog.getByLabel("Phone number")).toBeFocused();
+    await expect(dialog.getByLabel("Phone number")).toHaveValue("");
+    await page.keyboard.type("0911111111");
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByText("The phone number is already in this project")).toBeVisible();
+    await expect(dialog.getByLabel("Phone number")).toHaveValue("0911111111");
+    expect(sent.map(({ phone_number, price_level, delivery_method, note }) => [phone_number, price_level, delivery_method, note])).toEqual([
+        ["0903412887", "100000", "qr", "Bổ sung mẫu"], ["0911111111", "100000", "qr", "Bổ sung mẫu"],
+    ]);
+
+    // Vinnet has no link for a QR code.
+    await dialog.getByLabel("Channel").click();
+    await page.getByRole("option", { name: "Vinnet" }).click();
+    await expect(dialog.getByRole("combobox", { name: "Delivery" })).toHaveText("SMS");
+    consoleErrors.length = 0;
+});
+
+test("a waiting gift is edited, also when it was selected", async ({ page }, testInfo) => {
+    let row = { ...respondents[0] };
+    await page.route(apiPath(`${PROJECT}/offline/respondents/show`), (route) => route.fulfill({ json: {
+        data: [row, respondents[2]], meta: { total: 2, last_page: 1, current_page: 1, status_counts: { pending: 1, success: 1, failed: 0, refused: 0 } },
+    } }));
+    let sent: Record<string, string> = {};
+    await page.route(apiPath(`${PROJECT}/offline/respondents/100`), (route) => {
+        sent = route.request().postDataJSON();
+        row = { ...row, phone_number: sent.phone_number, price_level: Number(sent.gift_amount) };
+        return route.fulfill({ json: { data: row } });
+    });
+    await page.goto(`${PROJECT}/gifts`);
+    await expect(page.getByRole("row").filter({ hasText: "INS-48210" })).toContainText("Bổ sung mẫu bị sót");
+    await page.getByRole("checkbox", { name: "Select INS-48210" }).check();
+    await expect(page.getByText("50,000 ₫ in total")).toBeVisible();
+
+    await page.getByRole("button", { name: "Actions for INS-48210" }).click();
+    await page.getByRole("menuitem", { name: "Edit gift" }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit gift of INS-48210" });
+    await expect(dialog.getByRole("button", { name: "Add and continue" })).toHaveCount(0);
+    await dialog.getByLabel("Phone number").fill("0903412888");
+    await dialog.getByLabel("Gift value (VND)").fill("200000");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Saved 0903 412 888, 200,000 ₫.")).toBeVisible();
+    await expect(page.getByText("200,000 ₫ in total")).toBeVisible();
+    expect(sent).toMatchObject({ phone_number: "0903412888", gift_amount: "200000", channel: "gotit", delivery_method: "qr" });
+    await capture(page, testInfo, "gifts-edited", { fullPage: false });
+
+    // Already sent.
+    await page.getByRole("button", { name: `Actions for ${respondents[2].respondent_id}` }).click();
+    await expect(page.getByRole("menuitem", { name: "Edit gift" })).toHaveCount(0);
+});

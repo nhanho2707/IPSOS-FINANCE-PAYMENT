@@ -107,6 +107,20 @@ class GotItController extends Controller
                 : $tokenService->verifyToken($token);
 
             $projectRespondent = $tokenRecord->projectRespondent;
+
+            // Sent from the Gifts page: what is stored counts, not what a page opened earlier still shows.
+            if($mode === 'offline'){
+                if($projectRespondent->channel !== $provider){
+                    return response()->json([
+                        'status_code' => 909,
+                        'message' => ProjectRespondent::ERROR_GIFT_CHANGED,
+                        'error' => ProjectRespondent::ERROR_GIFT_CHANGED
+                    ], 409);
+                }
+
+                $phoneNumber = $projectRespondent->phone_number;
+                $deliveryMethod = $projectRespondent->delivery_method ?? $deliveryMethod;
+            }
             
             $project = $projectRespondent->project;
             
@@ -174,6 +188,14 @@ class GotItController extends Controller
 
             try
             {
+                if($mode === 'offline' && $projectRespondent->giftChangedSinceLoaded()){
+                    return response()->json([
+                        'status_code' => 909,
+                        'message' => ProjectRespondent::ERROR_GIFT_CHANGED,
+                        'error' => ProjectRespondent::ERROR_GIFT_CHANGED
+                    ], 409);
+                }
+
                 return $this->dispatch_gotit_voucher($projectRespondent, $project, $price, $phoneNumber, $serviceCode, $serviceType, $provider, $deliveryMethod);
             } finally {
                 $lock->release();

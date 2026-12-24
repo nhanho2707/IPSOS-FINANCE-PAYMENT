@@ -14,7 +14,7 @@ class ImportProjectRespondentsRequest extends FormRequest
 {
     private const COLUMNS = [
         'instance_id', 'shell_chainid', 'location_id', 'province_name', 'employee_id', 'respondent_phone_number',
-        'phone_number', 'email', 'price_level', 'channel', 'delivery_method',
+        'phone_number', 'email', 'price_level', 'channel', 'delivery_method', 'note',
     ];
 
     public function authorize(): bool
@@ -27,35 +27,44 @@ class ImportProjectRespondentsRequest extends FormRequest
         $rows = $this->input('project_respondents');
 
         if (is_array($rows)) {
-            $this->merge(['project_respondents' => array_map(fn ($row) => is_array($row) ? $this->cleanRow($row) : $row, $rows)]);
+            $this->merge(['project_respondents' => array_map(fn ($row) => is_array($row) ? self::cleanRow($row) : $row, $rows)]);
         }
     }
 
     public function rules(): array
     {
-        $step = ProjectRespondent::GIFT_AMOUNT_STEP;
-        $max = ProjectRespondent::GIFT_AMOUNT_MAX;
-
-        return [
-            'project_respondents' => 'required|array',
-            'project_respondents.*.instance_id' => 'nullable|string|max:100',
-            'project_respondents.*.shell_chainid' => 'nullable|string|max:100',
-            'project_respondents.*.location_id' => 'nullable|string|max:255',
-            'project_respondents.*.province_name' => 'nullable|string|max:255',
-            'project_respondents.*.employee_id' => 'nullable|string|max:255',
-            'project_respondents.*.respondent_phone_number' => 'nullable|string|max:20',
-            'project_respondents.*.phone_number' => ['required', 'string', 'regex:/^0\d{9,10}$/'],
-            'project_respondents.*.email' => 'nullable|string|email|max:255',
-            'project_respondents.*.price_level' => ['nullable', 'string', 'regex:/^(main|boosters?|none?)(_\d+)?$/'],
-            'project_respondents.*.gift_amount' => [
-                'required_without:project_respondents.*.price_level', 'nullable', 'integer', "min:{$step}", "max:{$max}", "multiple_of:{$step}",
-            ],
-            'project_respondents.*.channel' => ['required', 'string', Rule::in(['vinnet', 'gotit'])],
-            'project_respondents.*.delivery_method' => ['required', 'string', Rule::in(ProjectRespondent::DELIVERY_METHODS)],
-        ];
+        return ['project_respondents' => 'required|array'] + self::rowRules('project_respondents.*.');
     }
 
-    private function cleanRow(array $row): array
+    public static function rowRules(string $prefix = ''): array
+    {
+        $rules = [
+            'instance_id' => 'nullable|string|max:100',
+            'shell_chainid' => 'nullable|string|max:100',
+            'location_id' => 'nullable|string|max:255',
+            'province_name' => 'nullable|string|max:255',
+            'employee_id' => 'nullable|string|max:255',
+            'respondent_phone_number' => 'nullable|string|max:20',
+            'phone_number' => ['required', 'string', 'regex:/^0\d{9,10}$/'],
+            'email' => 'nullable|string|email|max:255',
+            'price_level' => ['nullable', 'string', 'regex:/^(main|boosters?|none?)(_\d+)?$/'],
+            'gift_amount' => array_merge(["required_without:{$prefix}price_level", 'nullable'], self::amountRules()),
+            'channel' => ['required', 'string', Rule::in(['vinnet', 'gotit'])],
+            'delivery_method' => ['required', 'string', Rule::in(ProjectRespondent::DELIVERY_METHODS)],
+            'note' => 'nullable|string|max:255',
+        ];
+
+        return array_combine(array_map(fn (string $field) => $prefix . $field, array_keys($rules)), $rules);
+    }
+
+    public static function amountRules(): array
+    {
+        $step = ProjectRespondent::GIFT_AMOUNT_STEP;
+
+        return ['integer', "min:{$step}", 'max:' . ProjectRespondent::GIFT_AMOUNT_MAX, "multiple_of:{$step}"];
+    }
+
+    public static function cleanRow(array $row): array
     {
         $clean = [];
 
@@ -66,16 +75,16 @@ class ImportProjectRespondentsRequest extends FormRequest
 
         $clean['channel'] = $clean['channel'] === null ? null : strtolower($clean['channel']);
         $clean['delivery_method'] = strtolower($clean['delivery_method'] ?? ProjectRespondent::DELIVERY_SMS);
-        $clean['phone_number'] = $this->phone($clean['phone_number']);
-        $clean['respondent_phone_number'] = $this->phone($clean['respondent_phone_number']);
-        $clean['gift_amount'] = $this->amount($clean['price_level']);
+        $clean['phone_number'] = self::phone($clean['phone_number']);
+        $clean['respondent_phone_number'] = self::phone($clean['respondent_phone_number']);
+        $clean['gift_amount'] = self::amount($clean['price_level']);
         $clean['price_level'] = $clean['gift_amount'] === null && $clean['price_level'] !== null ? strtolower($clean['price_level']) : null;
 
         return $clean;
     }
 
     // "100000", "100,000", "100.000 đ": the amount in VND. Anything else is a price level.
-    private function amount(?string $value): ?int
+    private static function amount(?string $value): ?int
     {
         $digits = preg_replace('/\s*(đ|₫|vnd|vnđ)$/iu', '', (string) $value);
 
@@ -87,7 +96,7 @@ class ImportProjectRespondentsRequest extends FormRequest
     }
 
     // Excel drops the first 0 of a number typed without quotes.
-    private function phone(?string $value): ?string
+    private static function phone(?string $value): ?string
     {
         if ($value === null) {
             return null;

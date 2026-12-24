@@ -1,10 +1,11 @@
 import { Alert, AlertTitle, Box, Button, Checkbox, Stack, Tooltip, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
-import { GiftStatus, IMPORT_SAMPLE_HEADERS, missingImportColumns, OfflineGiftBulkSendResult, OfflineImportResult, OfflineProjectRespondentData, toImportRows } from "../../config/OfflineProjectRespondentFieldsConfig";
+import { GiftForm, GiftStatus, IMPORT_SAMPLE_HEADERS, missingImportColumns, OfflineGiftBulkSendResult, OfflineImportResult, OfflineProjectRespondentData, toImportRows } from "../../config/OfflineProjectRespondentFieldsConfig";
 import { ColumnFormat } from "../../config/ColumnConfig";
 import ResourceTable from "../../components/Table/ResourceTable";
 import CellStack from "../../components/Table/CellStack";
 import ProviderBadge from "../../components/ProviderBadge";
+import GiftRespondentDialog from "../../components/Gifts/GiftRespondentDialog";
 import VoucherQrDialog from "../../components/Gifts/VoucherQrDialog";
 import RowActions from "../../components/Table/RowActions";
 import BulkActionBar from "../../components/Table/BulkActionBar";
@@ -15,12 +16,12 @@ import ConfirmDialog from "../../components/Dialogs/ConfirmDialog";
 import useDialog from "../../hook/useDialog";
 import { useProjectContext } from "../../hook/useProjectContext";
 import { MAX_CONSECUTIVE_GIFT_FAILURES, useOfflineProjectRespondents } from "../../hook/useOfflineProjectRespondents";
-import { DeleteOutlineOutlined, FileDownloadOutlined, FileUploadOutlined, QrCode2Outlined, StopCircleOutlined } from "@mui/icons-material";
+import { Add, DeleteOutlineOutlined, EditOutlined, FileDownloadOutlined, FileUploadOutlined, QrCode2Outlined, StopCircleOutlined } from "@mui/icons-material";
 import CardGiftcardIcon from '@mui/icons-material/CardGiftcard';
 import StatusChip from "../../components/StatusChip";
 import { getStatusTone, TRANSACTION_STATUS_TONE } from "../../config/ThemeConfig";
 import { useToast } from "../../contexts/ToastContext";
-import { formatMoney, formatNumber, formatPhone, formatStatus } from "../../utils/format";
+import { formatDateTime, formatMoney, formatNumber, formatPhone, formatStatus } from "../../utils/format";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "../../i18n/i18n";
 
@@ -112,7 +113,7 @@ const Gifts: React.FC = () => {
 
     const { openDialog, closeDialog, dialogProps } = useDialog();
 
-    const { offineProjectRespondents, removeProjectRespondent, fetchVoucherQr, offlineTransactionSending, bulkOfflineTransactionSending, fetchAllPendingProjectRespondents, importOfflineProjectRespondents, loading: loadingOfflineProjectRespondents, error: errorOfflineProjectRespondents, message: messageOfflineProjectRespondents, page, rowsPerPage, searchTerm, total, setSearchTerm, setPage, setRowsPerPage, statusFilter, setStatusFilter, statusCounts } = useOfflineProjectRespondents(projectId);
+    const { offineProjectRespondents, removeProjectRespondent, addRespondent, updateRespondent, fetchVoucherQr, offlineTransactionSending, bulkOfflineTransactionSending, fetchAllPendingProjectRespondents, importOfflineProjectRespondents, loading: loadingOfflineProjectRespondents, error: errorOfflineProjectRespondents, message: messageOfflineProjectRespondents, page, rowsPerPage, searchTerm, total, setSearchTerm, setPage, setRowsPerPage, statusFilter, setStatusFilter, statusCounts } = useOfflineProjectRespondents(projectId);
     const [ loadingRowId, setLoadingRowId ] = useState<string | null>(null);
 
     const [ selectedRows, setSelectedRows ] = useState<Record<number, OfflineProjectRespondentData>>({});
@@ -121,6 +122,8 @@ const Gifts: React.FC = () => {
     const [ bulkOutcome, setBulkOutcome ] = useState<BulkSendOutcome | null>(null);
     const [ importOutcome, setImportOutcome ] = useState<OfflineImportResult | null>(null);
     const [ qrRow, setQrRow ] = useState<OfflineProjectRespondentData | null>(null);
+    const [ formOpen, setFormOpen ] = useState(false);
+    const [ editing, setEditing ] = useState<OfflineProjectRespondentData | null>(null);
     const [ stopRequested, setStopRequested ] = useState<boolean>(false);
     const stopBulkRef = useRef<boolean>(false);
 
@@ -166,6 +169,26 @@ const Gifts: React.FC = () => {
             onConfirm: () => handleRemoveConfirmDialog(row)
         });
     }
+
+    const openForm = (row: OfflineProjectRespondentData | null) => {
+        setEditing(row);
+        setFormOpen(true);
+    };
+
+    const handleSaveGift = async (gift: GiftForm) => {
+        const summary = { phone: formatPhone(gift.phone_number), amount: formatMoney(gift.gift_amount) };
+
+        if (!editing) {
+            await addRespondent(gift);
+            showToast(t("gifts.form.added", summary));
+            return;
+        }
+
+        const updated = await updateRespondent(editing.id, gift);
+        // The selection holds copies; the bulk total must not add up the old amount.
+        setSelectedRows((current) => (current[updated.id] ? { ...current, [updated.id]: updated } : current));
+        showToast(t("gifts.form.saved", summary));
+    };
 
     const handleSendGiftClick = async (row: OfflineProjectRespondentData) => {
         try
@@ -333,16 +356,26 @@ const Gifts: React.FC = () => {
             renderCell: (row: OfflineProjectRespondentData) => (
                 <CellStack
                     primary={row.employee_name || row.employee_id || "—"}
-                    secondary={row.employee_name ? row.employee_id ?? undefined : undefined}
+                    secondary={[row.employee_name && row.employee_id, row.province_name].filter(Boolean).join(" · ") || undefined}
                 />
             )
         },
         {
-            label: t("gifts.columns.province"),
-            name: "province_name",
+            label: t("gifts.columns.addedBy"),
+            name: "created_by",
             type: "string",
-            flex: 1,
-            renderCell: (row: OfflineProjectRespondentData) => row.province_name || "—"
+            flex: 1.4,
+            renderCell: (row: OfflineProjectRespondentData) => row.created_by ? (
+                <CellStack
+                    primary={row.created_by}
+                    secondary={row.note || formatDateTime(row.created_at)}
+                    title={[
+                        t("gifts.columns.added", { name: row.created_by, time: formatDateTime(row.created_at) }),
+                        row.edited_by && t("gifts.columns.edited", { name: row.edited_by, time: formatDateTime(row.edited_at) }),
+                        row.note,
+                    ].filter(Boolean).join(" · ")}
+                />
+            ) : "—"
         },
         {
             label: t("gifts.columns.channel"),
@@ -432,6 +465,7 @@ const Gifts: React.FC = () => {
                             </Button>
                         )}
                         items={[
+                            { label: t("gifts.form.edit"), icon: EditOutlined, onClick: () => openForm(row), hidden: !row.can_edit, disabled: bulkSending },
                             {
                                 label: t("gifts.remove.menu"),
                                 icon: DeleteOutlineOutlined,
@@ -592,6 +626,9 @@ const Gifts: React.FC = () => {
                 <Button variant="outlined" color="inherit" startIcon={<FileUploadOutlined />} onClick={openImport}>
                     {t("gifts.import")}
                 </Button>
+                <Button variant="outlined" color="inherit" startIcon={<Add />} onClick={() => openForm(null)}>
+                    {t("gifts.form.add")}
+                </Button>
             </ProjectPageActions>
             <input
                 type="file"
@@ -663,6 +700,8 @@ const Gifts: React.FC = () => {
                     />
                 )}
             />
+
+            <GiftRespondentDialog open={formOpen} respondent={editing} onSave={handleSaveGift} onClose={() => setFormOpen(false)} />
 
             <VoucherQrDialog respondent={qrRow} loadVoucher={fetchVoucherQr} onClose={() => setQrRow(null)} />
 

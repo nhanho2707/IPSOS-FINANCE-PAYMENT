@@ -82,6 +82,7 @@ class GiftImportTest extends TestCase
         }
 
         (require database_path('migrations/2026_12_22_000005_let_project_respondents_carry_their_own_gift.php'))->up();
+        (require database_path('migrations/2026_12_24_000002_add_authors_and_note_to_project_respondents_table.php'))->up();
 
         DB::table('roles')->insert([['id' => 1, 'name' => 'Admin'], ['id' => 2, 'name' => 'Researcher']]);
         DB::table('users')->insert([['id' => 1, 'name' => 'Nhan Ho', 'email' => 'a@example.com', 'password' => 'x'], ['id' => 2, 'name' => 'Quang Le', 'email' => 'b@example.com', 'password' => 'x']]);
@@ -248,6 +249,7 @@ class GiftImportTest extends TestCase
         $this->import([['phone_number' => '0903412887', 'price_level' => '100000', 'channel' => 'gotit']])->assertOk();
         $this->mock(APIObject::class)->shouldNotReceive('get_vouchers');
 
+        DB::table('project_respondents')->update(['delivery_method' => 'email']);
         $this->send('gotit', 'email')->assertUnprocessable()->assertJson(['status_code' => 906, 'message' => ProjectRespondent::ERROR_EMAIL_REQUIRED]);
 
         config(['mail.default' => 'log']);
@@ -281,6 +283,103 @@ class GiftImportTest extends TestCase
             return $mail->amount === 70000 && count($mail->cards) === 2 && str_contains($html, 'P50000') && str_contains($html, 'P20000') && str_contains($html, '70.000');
         });
         $this->assertSame(2, DB::table('project_vinnet_transactions')->where('vinnet_token_status', TransactionStatus::STATUS_VERIFIED)->count());
+    }
+
+    public function test_who_added_a_gift_and_why_is_kept(): void
+    {
+        $this->import([['phone_number' => '0903412887', 'price_level' => '100000', 'channel' => 'gotit', 'note' => 'Bổ sung mẫu']])->assertOk();
+
+        $row = $this->getJson('/api/project-management/projects/1/offline/respondents/show')->assertOk()->json('data.0');
+        $this->assertSame(['Nhan Ho', 'Bổ sung mẫu', null, true], [$row['created_by'], $row['note'], $row['edited_by'], $row['can_edit']]);
+        $this->assertNotNull($row['created_at']);
+        $token = DB::table('project_respondent_tokens')->first();
+        $this->assertSame("{$token->token_public}.{$token->batch_id}", $row['token']);
+    }
+
+    public function test_a_waiting_gift_is_edited_with_the_rules_of_the_import(): void
+    {
+        $this->import([
+            ['phone_number' => '0903412887', 'price_level' => '100000', 'channel' => 'gotit', 'delivery_method' => 'qr'],
+            ['phone_number' => '0912556201', 'price_level' => '100000', 'channel' => 'gotit'],
+        ])->assertOk();
+        $id = DB::table('project_respondents')->value('id');
+        $row = ['phone_number' => '903 412 888', 'gift_amount' => '50000', 'channel' => 'vinnet', 'delivery_method' => 'sms', 'note' => 'Sai số'];
+
+        $this->assertSame(['QR_NEEDS_GOTIT'], array_column($this->edit($id, ['delivery_method' => 'qr'] + $row)->assertUnprocessable()->json('errors'), 'type'));
+        $this->assertSame(['DUPLICATE_PHONE_NUMBER'], array_column($this->edit($id, ['phone_number' => '0912556201'] + $row)->assertUnprocessable()->json('errors'), 'type'));
+        $this->assertSame(['gift_amount'], array_keys($this->edit($id, ['gift_amount' => '85000'] + $row)->assertUnprocessable()->json('errors')));
+        $this->assertSame('0903412887', DB::table('project_respondents')->value('phone_number'));
+
+        $this->edit($id, $row)->assertOk()->assertJson(['data' => [
+            'phone_number' => '0903412888', 'respondent_phone_number' => '0903412888', 'price_level' => 50000, 'channel' => 'vinnet', 'delivery_method' => 'sms', 'note' => 'Sai số', 'edited_by' => 'Nhan Ho',
+        ]]);
+
+        $this->putJson("/api/project-management/projects/2/offline/respondents/{$id}", $row)->assertNotFound();
+        Sanctum::actingAs(User::findOrFail(2));
+        $this->edit($id, $row)->assertForbidden();
+    }
+
+    public function test_only_gifts_that_are_waiting_and_were_added_here_can_be_edited(): void
+    {
+        $this->import([['phone_number' => '0903412887', 'price_level' => '100000', 'channel' => 'gotit']])->assertOk();
+        $id = DB::table('project_respondents')->value('id');
+        $row = ['phone_number' => '0903412888', 'gift_amount' => 50000, 'channel' => 'gotit', 'delivery_method' => 'sms'];
+
+        // Being sent right now.
+        $lock = ProjectRespondent::find($id)->giftLock();
+        $lock->get();
+        $this->edit($id, $row)->assertStatus(409);
+        $lock->release();
+
+        DB::table('project_respondents')->update(['status' => ProjectRespondent::STATUS_RESPONDENT_GIFT_RECEIVED]);
+        $this->edit($id, $row)->assertStatus(409);
+
+        // A survey respondent, whose gift follows from the interview.
+        DB::table('project_respondents')->update(['status' => ProjectRespondent::STATUS_RESPONDENT_PENDING]);
+        DB::table('project_respondent_tokens')->update(['batch_id' => null]);
+        $this->edit($id, $row)->assertStatus(409);
+    }
+
+    public function test_a_row_with_a_price_level_keeps_it_unless_the_amount_is_changed(): void
+    {
+        $this->import([['instance_id' => '1', 'shell_chainid' => 'SC1', 'province_name' => 'Hà Nội', 'employee_id' => 'HN001', 'location_id' => 'HN_A1', 'phone_number' => '0901234567', 'price_level' => 'main', 'channel' => 'gotit']])->assertOk();
+        $id = DB::table('project_respondents')->value('id');
+        $row = ['phone_number' => '0901234568', 'gift_amount' => 50000, 'channel' => 'gotit', 'delivery_method' => 'sms'];
+
+        $this->edit($id, $row)->assertOk();
+        $this->assertSame(['main', null], [DB::table('project_respondents')->value('price_level'), DB::table('project_respondents')->value('gift_amount')]);
+        $this->edit($id, ['gift_amount' => 60000] + $row)->assertOk()->assertJsonPath('data.price_level', 60000);
+    }
+
+    public function test_a_page_opened_before_the_edit_sends_to_the_new_number_or_not_at_all(): void
+    {
+        $this->import([['phone_number' => '0912556201', 'price_level' => '100000', 'channel' => 'gotit', 'delivery_method' => 'qr']])->assertOk();
+        $this->mock(VinnetService::class)->shouldNotReceive('authenticate_token');
+        // The page still thinks this one goes through Vinnet.
+        $this->send('vinnet', 'sms')->assertStatus(409)->assertJson(['status_code' => 909]);
+
+        $this->gotitSells(100000);
+        $this->mock(APICMCObject::class)->shouldNotReceive('send_sms');
+        // It sends an old phone number and method; the stored ones are used.
+        $this->send('gotit', 'sms')->assertOk();
+        $this->assertSame(['0912556201', 'qr'], [DB::table('project_respondents')->value('phone_number'), DB::table('project_respondents')->value('delivery_method')]);
+    }
+
+    public function test_an_edit_between_reading_and_locking_stops_the_gift(): void
+    {
+        $this->import([['phone_number' => '0903412887', 'price_level' => '100000', 'channel' => 'gotit']])->assertOk();
+        $respondent = ProjectRespondent::first();
+        $this->assertFalse($respondent->giftChangedSinceLoaded());
+
+        DB::table('project_respondents')->update(['gift_amount' => 50000]);
+        $this->assertTrue($respondent->giftChangedSinceLoaded());
+        DB::table('project_respondents')->delete();
+        $this->assertTrue($respondent->giftChangedSinceLoaded());
+    }
+
+    private function edit(int $id, array $row): TestResponse
+    {
+        return $this->putJson("/api/project-management/projects/1/offline/respondents/{$id}", $row);
     }
 
     private function import(array $rows): TestResponse

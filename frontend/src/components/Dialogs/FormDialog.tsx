@@ -23,6 +23,8 @@ interface FormDialogProps {
     onSubmit: () => void;
     submitText?: string;
     cancelText?: string;
+    // A second way to save, e.g. "Save and add another", left of the submit button.
+    extraAction?: React.ReactNode;
     submitDisabled?: boolean;
     loading?: boolean;
     tone?: "default" | "danger";
@@ -40,6 +42,7 @@ const FormDialog: React.FC<FormDialogProps> = ({
     onSubmit,
     submitText,
     cancelText,
+    extraAction,
     submitDisabled = false,
     loading = false,
     tone = "default",
@@ -80,6 +83,7 @@ const FormDialog: React.FC<FormDialogProps> = ({
             <Button onClick={onClose} color="inherit" disabled={loading}>
                 {cancelText ?? <T k="common.actions.cancel" />}
             </Button>
+            {extraAction}
             <Button
                 type="submit"
                 variant="contained"

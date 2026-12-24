@@ -9,6 +9,7 @@ const IMPORT_COLUMNS = {
     channel: ["Channel"],
     delivery_method: ["DeliveryMethod"],
     email: ["Email"],
+    note: ["Note"],
     instance_id: ["InstanceID"],
     shell_chainid: ["Shell_ChainID"],
     location_id: ["SamplePoint"],
@@ -83,8 +84,25 @@ export interface OfflineProjectRespondentData {
     price_level: number | string
     channel: "vinnet" | "gotit" | "other"
     delivery_method: DeliveryMethod | null,
+    note: string | null,
+    // Null for survey respondents and for imports from before the author was recorded.
+    created_by: string | null,
+    created_at: string | null,
+    edited_by: string | null,
+    edited_at: string | null,
+    can_edit: boolean,
     can_show_qr: boolean
 };
+
+// One respondent typed in on the Gifts page.
+export interface GiftForm {
+    phone_number: string;
+    gift_amount: string;
+    channel: "gotit" | "vinnet";
+    delivery_method: DeliveryMethod;
+    email: string;
+    note: string;
+}
 
 export interface VoucherQr {
     voucher_link: string;

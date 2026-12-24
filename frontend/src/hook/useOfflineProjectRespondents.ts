@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { GiftStatus, GiftStatusCounts, OfflineGiftBulkSendResult, OfflineGiftSendResult, OfflineProjectRespondentData, OfflineProjectRespondentImportPayload, OfflineImportResult, VoucherQr } from "../config/OfflineProjectRespondentFieldsConfig";
+import { GiftForm, GiftStatus, GiftStatusCounts, OfflineGiftBulkSendResult, OfflineGiftSendResult, OfflineProjectRespondentData, OfflineProjectRespondentImportPayload, OfflineImportResult, VoucherQr } from "../config/OfflineProjectRespondentFieldsConfig";
 import { ApiConfig } from "../config/ApiConfig";
 import axios from "axios";
 import { getServiceCode } from "../utils/VinnetFunctions";
@@ -8,7 +8,8 @@ import { DEFAULT_ROWS_PER_PAGE } from "../config/ColumnConfig";
 import { formatMoney, formatNumber } from "../utils/format";
 
 interface ImportErrorDetail {
-    row: number,
+    // Null when a single respondent was refused.
+    row: number | null,
     type: string,
     respondent_id: string
 }
@@ -28,6 +29,24 @@ const formatRowList = (rows: number[]) => {
     return sorted.length > MAX_ERROR_ROWS_SHOWN ? `${shown}, …` : shown;
 };
 
+// A check added to the backend later is still shown, by its code.
+const importErrorReason = (type: string): string =>
+    i18n.t(`gifts.importErrors.${type}` as "gifts.importErrors.DUPLICATE", { defaultValue: type });
+
+// Why one respondent was refused, without the row numbers that only mean something for a file.
+const refusalReasons = (error: unknown): Error => {
+    const data: ImportErrorResponse | undefined = axios.isAxiosError(error) ? error.response?.data : undefined;
+    const errors = data?.errors;
+
+    if (!errors) return new Error(data?.message ?? i18n.t("gifts.form.notSaved"));
+
+    const types = Array.isArray(errors)
+        ? errors.map((item) => item.type)
+        : Object.keys(errors).map((key) => `${key.replace(/^project_respondents\.\d+\./, "").toUpperCase()}_INVALID`);
+
+    return new Error([...new Set(types)].map(importErrorReason).join("\n"));
+};
+
 const formatImportErrors = (data: ImportErrorResponse | undefined): string => {
     const errors = data?.errors;
 
@@ -39,7 +58,7 @@ const formatImportErrors = (data: ImportErrorResponse | undefined): string => {
 
     if (Array.isArray(errors)) {
         errors.forEach(e => {
-            (grouped[e.type] ??= []).push(e.row);
+            (grouped[e.type] ??= []).push(e.row ?? 0);
         });
     } else {
         Object.entries(errors).forEach(([key, messages]) => {
@@ -59,8 +78,7 @@ const formatImportErrors = (data: ImportErrorResponse | undefined): string => {
     const invalidRows = new Set(Object.values(grouped).flat()).size;
 
     const lines = Object.entries(grouped).map(([type, rows]) => {
-        // A check added to the backend later is still shown, by its code.
-        const reason = i18n.t(`gifts.importErrors.${type}` as "gifts.importErrors.DUPLICATE", { defaultValue: type });
+        const reason = importErrorReason(type);
         return rows.length ? i18n.t("gifts.importErrors.line", { reason, rows: formatRowList(rows) }) : reason;
     });
 
@@ -247,6 +265,30 @@ export function useOfflineProjectRespondents(projectId: number) {
         }
     }, []);
 
+    // Both throw an Error with the message to show in the form.
+    const addRespondent = useCallback(async ({ gift_amount, ...gift }: GiftForm) => {
+        const url = ApiConfig.project.addOfflineProjectRespondents.replace("{projectId}", projectId.toString());
+
+        try {
+            await axios.post(url, { project_respondents: [{ ...gift, price_level: gift_amount }] }, { headers: { "Authorization": `Bearer ${localStorage.getItem("authToken")}` } });
+        } catch (error) {
+            throw refusalReasons(error);
+        }
+        await fetchProjectRespondents(page, rowsPerPage, searchTerm);
+    }, [projectId, fetchProjectRespondents, page, rowsPerPage, searchTerm]);
+
+    const updateRespondent = useCallback(async (respondentId: number, gift: GiftForm): Promise<OfflineProjectRespondentData> => {
+        const url = ApiConfig.project.updateOfflineProjectRespondent.replace("{projectId}", projectId.toString()).replace("{projectRespondentId}", respondentId.toString());
+
+        try {
+            const response = await axios.put<{ data: OfflineProjectRespondentData }>(url, gift, { headers: { "Authorization": `Bearer ${localStorage.getItem("authToken")}` } });
+            await fetchProjectRespondents(page, rowsPerPage, searchTerm);
+            return response.data.data;
+        } catch (error) {
+            throw refusalReasons(error);
+        }
+    }, [projectId, fetchProjectRespondents, page, rowsPerPage, searchTerm]);
+
     const fetchVoucherQr = useCallback(async (respondentId: number): Promise<VoucherQr> => {
         const url = ApiConfig.project.voucherQr.replace("{projectId}", projectId.toString()).replace("{projectRespondentId}", respondentId.toString());
 
@@ -352,6 +394,8 @@ export function useOfflineProjectRespondents(projectId: number) {
         fetchAllPendingProjectRespondents,
         importOfflineProjectRespondents,
         removeProjectRespondent,
+        addRespondent,
+        updateRespondent,
         fetchVoucherQr,
         page,
         rowsPerPage,

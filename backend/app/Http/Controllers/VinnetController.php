@@ -91,6 +91,24 @@ class VinnetController extends Controller
             $deliveryMethod = $validatedRequest['delivery_method'] ?? null;
             $mode = $validatedRequest['mode'] ?? 'online';
 
+            // Checked first for the Gifts page, because the card service code depends on the stored phone number.
+            if($mode === 'offline'){
+                $tokenRecord = $tokenService->verifyTokenOffline($token);
+                $projectRespondent = $tokenRecord->projectRespondent;
+
+                // What is stored counts, not what a page opened earlier still shows.
+                if($projectRespondent->channel !== $provider){
+                    return response()->json([
+                        'status_code' => 909,
+                        'message' => ProjectRespondent::ERROR_GIFT_CHANGED,
+                        'error' => ProjectRespondent::ERROR_GIFT_CHANGED
+                    ], 409);
+                }
+
+                $phoneNumber = $projectRespondent->phone_number;
+                $deliveryMethod = $projectRespondent->delivery_method ?? $deliveryMethod;
+            }
+
             // The card service code must come from the backend catalogue: clients have sent
             // top-up codes (e.g. S0003) that Vinnet accepts but that cannot buy a card.
             $serviceCode = $vinnetService->get_service_code($phoneNumber);
@@ -114,11 +132,10 @@ class VinnetController extends Controller
                 ], 409);
             }
 
-            $tokenRecord = $mode === 'offline'
-                ? $tokenService->verifyTokenOffline($token)
-                : $tokenService->verifyToken($token);
-
-            $projectRespondent = $tokenRecord->projectRespondent;
+            if($mode !== 'offline'){
+                $tokenRecord = $tokenService->verifyToken($token);
+                $projectRespondent = $tokenRecord->projectRespondent;
+            }
             
             $project = $projectRespondent->project;
             
@@ -186,6 +203,14 @@ class VinnetController extends Controller
 
             try
             {
+                if($mode === 'offline' && $projectRespondent->giftChangedSinceLoaded()){
+                    return response()->json([
+                        'status_code' => 909,
+                        'message' => ProjectRespondent::ERROR_GIFT_CHANGED,
+                        'error' => ProjectRespondent::ERROR_GIFT_CHANGED
+                    ], 409);
+                }
+
                 // Re-opening an interview after the gift went out through the other provider must neither buy a
                 // second gift nor overwrite the channel the gift was recorded under.
                 $deliveredChannel = $projectRespondent->deliveredGiftChannel();

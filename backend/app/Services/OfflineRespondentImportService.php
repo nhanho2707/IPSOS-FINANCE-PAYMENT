@@ -7,7 +7,9 @@ use App\Models\Employee;
 use App\Models\Project;
 use App\Models\ProjectRespondent;
 use App\Models\Province;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Stores the respondents of an import file (rows as cleaned by ImportProjectRespondentsRequest).
@@ -67,13 +69,7 @@ class OfflineRespondentImportService
                 $types[] = 'PRICE_LEVEL_NEEDS_FIELD_CODES';
             }
 
-            // Vinnet gives card codes, not a link.
-            if ($row['delivery_method'] === ProjectRespondent::DELIVERY_QR && $row['channel'] !== 'gotit') $types[] = 'QR_NEEDS_GOTIT';
-
-            if ($row['delivery_method'] === ProjectRespondent::DELIVERY_EMAIL) {
-                if ($row['email'] === null) $types[] = 'EMAIL_REQUIRED';
-                if (!RespondentGiftMail::canBeSent()) $types[] = 'EMAIL_NOT_CONFIGURED';
-            }
+            array_push($types, ...$this->deliveryProblems($row));
 
             foreach ($types as $type) {
                 $errors[] = ['row' => $index + 2, 'type' => $type, 'respondent_id' => $id];
@@ -84,11 +80,76 @@ class OfflineRespondentImportService
     }
 
     /**
+     * Changes a respondent whose gift was not sent yet; the caller has checked the row and holds the gift lock.
+     *
+     * @param array{phone_number: string, gift_amount: int, channel: string, delivery_method: string, email: ?string, note: ?string} $row
+     * @return list<string> the problems, when nothing was changed
+     */
+    public function update(ProjectRespondent $respondent, array $row, User $user): array
+    {
+        $problems = $this->deliveryProblems($row);
+        $phoneTaken = ProjectRespondent::where('project_id', $respondent->project_id)
+            ->whereKeyNot($respondent->id)
+            ->where(fn ($query) => $query->where('phone_number', $row['phone_number'])->orWhere('respondent_phone_number', $row['phone_number']))
+            ->exists();
+
+        if ($phoneTaken) $problems[] = 'DUPLICATE_PHONE_NUMBER';
+        if ($problems) return $problems;
+
+        $values = [
+            'phone_number' => $row['phone_number'],
+            'channel' => $row['channel'],
+            'delivery_method' => $row['delivery_method'],
+            'email' => $row['email'],
+            'gift_note' => $row['note'],
+            'edited_by' => $user->id,
+            'edited_at' => now(),
+        ];
+
+        // Usually one number in both columns; a separate survey number stays what it was.
+        if ($respondent->respondent_phone_number === $respondent->phone_number) {
+            $values['respondent_phone_number'] = $row['phone_number'];
+        }
+
+        // Left at the price of its level, the row keeps following the price table.
+        if (rescue(fn () => $respondent->giftAmount(), null, false) !== (int) $row['gift_amount']) {
+            $values += ['gift_amount' => $row['gift_amount'], 'price_level' => null];
+        }
+
+        $before = $respondent->only(['phone_number', 'channel', 'delivery_method', 'email', 'gift_amount', 'price_level']);
+        $respondent->update($values);
+        $respondent->syncEnvironment();
+
+        // Whoever changes the number or the amount decides where money goes.
+        Log::info('Gift edited', ['project_respondent_id' => $respondent->id, 'user_id' => $user->id, 'before' => $before, 'after' => $respondent->only(array_keys($before))]);
+
+        return [];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function deliveryProblems(array $row): array
+    {
+        $problems = [];
+
+        // Vinnet gives card codes, not a link.
+        if ($row['delivery_method'] === ProjectRespondent::DELIVERY_QR && $row['channel'] !== 'gotit') $problems[] = 'QR_NEEDS_GOTIT';
+
+        if ($row['delivery_method'] === ProjectRespondent::DELIVERY_EMAIL) {
+            if ($row['email'] === null) $problems[] = 'EMAIL_REQUIRED';
+            if (!RespondentGiftMail::canBeSent()) $problems[] = 'EMAIL_NOT_CONFIGURED';
+        }
+
+        return $problems;
+    }
+
+    /**
      * @return array{batch_id: string, imported: int, live: int, test: int, total_amount: int}
      */
-    public function import(Project $project, array $rows): array
+    public function import(Project $project, array $rows, User $user): array
     {
-        return DB::transaction(function () use ($project, $rows) {
+        return DB::transaction(function () use ($project, $rows, $user) {
             // Two imports at once must not hand out the same numbers.
             Project::whereKey($project->id)->lockForUpdate()->first();
 
@@ -133,6 +194,8 @@ class OfflineRespondentImportService
                     'delivery_method' => $row['delivery_method'],
                     'price_level' => $row['price_level'],
                     'gift_amount' => $row['gift_amount'],
+                    'gift_note' => $row['note'],
+                    'created_by' => $user->id,
                     'status' => ProjectRespondent::STATUS_RESPONDENT_PENDING,
                     'environment' => $environment,
                 ]);

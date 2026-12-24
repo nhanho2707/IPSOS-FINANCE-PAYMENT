@@ -69,11 +69,13 @@
         "surveyPhone": "SĐT khảo sát: {{phone}}",
         "email": "Email: {{email}}",
         "interviewer": "Phỏng vấn viên",
-        "province": "Tỉnh",
         "channel": "Kênh",
         "amount": "Giá trị",
         "status": "Trạng thái",
-        "actionsFor": "Thao tác cho {{id}}"
+        "actionsFor": "Thao tác cho {{id}}",
+        "addedBy": "Người thêm",
+        "added": "{{name}} thêm lúc {{time}}",
+        "edited": "{{name}} sửa lúc {{time}}"
     },
     "banner": {
         "failed_one": "{{n}} quà gửi lỗi. Lý do ghi dưới từng quà.",
@@ -127,7 +129,7 @@
         "channel": "Bắt buộc. gotit hoặc vinnet.",
         "delivery": "sms, qr hoặc email; để trống là sms. qr chỉ dùng được với gotit.",
         "email": "Chỉ cần khi gửi qua email.",
-        "optional": "Các cột không bắt buộc: InstanceID, Shell_ChainID, SamplePoint, Province, InterviewerID, RespondentPhoneNumber. ID để trống sẽ được đánh số tự động."
+        "optional": "Các cột không bắt buộc: InstanceID, Shell_ChainID, SamplePoint, Province, InterviewerID, RespondentPhoneNumber, Note. ID để trống sẽ được đánh số tự động."
     },
     "importErrors": {
         "title_one": "Chưa nhập dòng nào: có {{n}} dòng cần sửa.",
@@ -149,5 +151,28 @@
         "CHANNEL_INVALID": "Channel phải là gotit hoặc vinnet",
         "DELIVERY_METHOD_INVALID": "DeliveryMethod phải là sms, qr hoặc email",
         "EMAIL_INVALID": "Địa chỉ email không hợp lệ"
+    },
+    "form": {
+        "add": "Thêm đáp viên",
+        "addAnother": "Thêm và nhập tiếp",
+        "addTitle": "Thêm đáp viên",
+        "addDescription": "Quà nằm trong danh sách chờ cho đến khi bạn bấm gửi. Danh sách dài thì nên nhập bằng file.",
+        "edit": "Sửa quà",
+        "editTitle": "Sửa quà của {{id}}",
+        "editDescription": "Chỉ sửa được quà chưa gửi. Hệ thống ghi lại tên người sửa.",
+        "phone": "Số điện thoại",
+        "amount": "Mệnh giá (VND)",
+        "delivery": "Cách gửi",
+        "email": "Email",
+        "note": "Ghi chú (không bắt buộc)",
+        "notePlaceholder": "Lý do thêm đáp viên này",
+        "methods": {
+            "sms": "SMS",
+            "qr": "Mã QR",
+            "email": "Email"
+        },
+        "added": "Đã thêm {{phone}}, {{amount}}. Chưa gửi quà.",
+        "saved": "Đã lưu {{phone}}, {{amount}}.",
+        "notSaved": "Không lưu được đáp viên."
     }
 }

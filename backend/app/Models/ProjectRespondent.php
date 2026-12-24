@@ -47,6 +47,7 @@ class ProjectRespondent extends Model
     const ERROR_EMAIL_NOT_CONFIGURED =                    'Hệ thống chưa cấu hình gửi email nên chưa mua quà. Vui lòng liên hệ Admin.';
     const ERROR_EMAIL_SEND_FAILED =                       'Đã mua quà nhưng gửi email không thành công.';
 
+    const ERROR_GIFT_CHANGED =                            'Thông tin quà của đáp viên này vừa được sửa. Vui lòng tải lại trang.';
     const ERROR_VOUCHER_CANCELLED =                       'Voucher GotIt của đáp viên này đã bị huỷ. Vui lòng liên hệ Admin.';
 
     // The survey scripts read 501–503 as "gift already recorded" and let the interviewer finish,
@@ -82,9 +83,17 @@ class ProjectRespondent extends Model
         'reject_message',
         'price_level',
         'gift_amount',
+        'gift_note',
+        'created_by',
+        'edited_by',
+        'edited_at',
         'channel',
         'status',
         'environment',
+    ];
+
+    protected $casts = [
+        'edited_at' => 'datetime',
     ];
 
     public const STATUSES = [
@@ -232,6 +241,36 @@ class ProjectRespondent extends Model
         }
 
         return $counts;
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function editor()
+    {
+        return $this->belongsTo(User::class, 'edited_by');
+    }
+
+    /**
+     * Put on the list on the Gifts page (by hand or from a file) and not sent yet. What a survey respondent gets
+     * follows from the interview, so those are never edited.
+     */
+    public function isEditableGift(): bool
+    {
+        return $this->status === self::STATUS_RESPONDENT_PENDING && $this->token?->batch_id !== null;
+    }
+
+    /**
+     * Whether someone edited or removed this gift after it was loaded here. Ask once the gift lock is held:
+     * the phone number and the amount are read before that.
+     */
+    public function giftChangedSinceLoaded(): bool
+    {
+        $fields = ['phone_number', 'email', 'channel', 'delivery_method', 'gift_amount', 'price_level'];
+
+        return $this->fresh()?->only($fields) != $this->only($fields);
     }
 
     public function token()

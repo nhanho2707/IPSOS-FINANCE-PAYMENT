@@ -15,6 +15,7 @@ use App\Models\Project;
 use App\Models\ProjectRespondent;
 use App\Http\Requests\ImportProjectRespondentsRequest;
 use App\Http\Requests\ProjectRespondentIndexRequest;
+use App\Http\Requests\UpdateGiftRespondentRequest;
 use App\Http\Resources\ProjectRespondentResource;
 use App\Services\OfflineRespondentImportService;
 use Endroid\QrCode\Builder\Builder as QrBuilder;
@@ -63,6 +64,9 @@ class ProjectRespondentController extends Controller
             $query = (clone $respondents)->with([
                 'province:id,name',
                 'employee:id,employee_id,first_name,last_name',
+                'token',
+                'creator:id,name',
+                'editor:id,name',
             ])->withExists('vouchersWithLink');
 
             if($giftStatus){
@@ -144,7 +148,7 @@ class ProjectRespondentController extends Controller
 
             try
             {
-                $result = $importer->import($project, $validatedRequest['project_respondents']);
+                $result = $importer->import($project, $validatedRequest['project_respondents'], $request->user());
 
                 return response()->json([
                     'status_code' => 900,
@@ -175,6 +179,39 @@ class ProjectRespondentController extends Controller
                 'error' => $e->getMessage()
             ], 400);
         }
+    }
+
+    public function update(UpdateGiftRespondentRequest $request, int $projectId, int $projectRespondentId, OfflineRespondentImportService $importer): JsonResponse
+    {
+        $respondent = ProjectRespondent::where('project_id', $projectId)->find($projectRespondentId);
+
+        if (!$respondent) {
+            return response()->json(['status_code' => 404, 'message' => 'Không tìm thấy đáp viên.'], 404);
+        }
+
+        // The lock of sending the gift: a row on its way out can no longer be changed.
+        $lock = $respondent->giftLock();
+        $locked = $lock->get();
+
+        try {
+            if (!$locked || !$respondent->refresh()->isEditableGift()) {
+                return response()->json(['status_code' => 409, 'message' => 'Chỉ sửa được đáp viên đã nhập ở trang Quà tặng và chưa gửi quà.'], 409);
+            }
+
+            $problems = $importer->update($respondent, $request->validated(), $request->user());
+        } finally {
+            if ($locked) $lock->release();
+        }
+
+        if ($problems) {
+            return response()->json([
+                'status_code' => 422,
+                'message' => 'The gift was not changed.',
+                'errors' => array_map(fn (string $type) => ['row' => null, 'type' => $type, 'respondent_id' => $respondent->respondent_id], $problems),
+            ], 422);
+        }
+
+        return response()->json(['status_code' => 200, 'message' => 'Successful.', 'data' => new ProjectRespondentResource($respondent->refresh())]);
     }
 
     /**
@@ -251,6 +288,8 @@ class ProjectRespondentController extends Controller
             }
 
             $projectRespondent->delete();
+
+            Log::info('Gift removed', ['project_respondent_id' => $projectRespondent->id, 'phone_number' => $projectRespondent->phone_number, 'user_id' => $logged_in_user]);
 
             return response()->json([
                 'success' => true,

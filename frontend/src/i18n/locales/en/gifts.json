@@ -69,11 +69,13 @@
         "surveyPhone": "Survey phone: {{phone}}",
         "email": "Email: {{email}}",
         "interviewer": "Interviewer",
-        "province": "Province",
         "channel": "Channel",
         "amount": "Amount",
         "status": "Status",
-        "actionsFor": "Actions for {{id}}"
+        "actionsFor": "Actions for {{id}}",
+        "addedBy": "Added by",
+        "added": "Added by {{name}}, {{time}}",
+        "edited": "Edited by {{name}}, {{time}}"
     },
     "banner": {
         "failed_one": "{{n}} gift failed. The reason is listed under each one.",
@@ -127,7 +129,7 @@
         "channel": "Required. gotit or vinnet.",
         "delivery": "sms, qr or email; sms when empty. qr only works with gotit.",
         "email": "Only needed for delivery by email.",
-        "optional": "Optional columns: InstanceID, Shell_ChainID, SamplePoint, Province, InterviewerID, RespondentPhoneNumber. Empty ids are numbered automatically."
+        "optional": "Optional columns: InstanceID, Shell_ChainID, SamplePoint, Province, InterviewerID, RespondentPhoneNumber, Note. Empty ids are numbered automatically."
     },
     "importErrors": {
         "title_one": "Nothing was imported: {{n}} row needs to be corrected.",
@@ -149,5 +151,28 @@
         "CHANNEL_INVALID": "Channel must be gotit or vinnet",
         "DELIVERY_METHOD_INVALID": "DeliveryMethod must be sms, qr or email",
         "EMAIL_INVALID": "Invalid email address"
+    },
+    "form": {
+        "add": "Add respondent",
+        "addAnother": "Add and continue",
+        "addTitle": "Add respondent",
+        "addDescription": "The gift waits in the list until you send it. For a longer list, import a file.",
+        "edit": "Edit gift",
+        "editTitle": "Edit gift of {{id}}",
+        "editDescription": "Only gifts that were not sent yet can be changed. The change is recorded with your name.",
+        "phone": "Phone number",
+        "amount": "Gift value (VND)",
+        "delivery": "Delivery",
+        "email": "Email",
+        "note": "Note (optional)",
+        "notePlaceholder": "Why this respondent is added",
+        "methods": {
+            "sms": "SMS",
+            "qr": "QR code",
+            "email": "Email"
+        },
+        "added": "Added {{phone}}, {{amount}}. Not sent yet.",
+        "saved": "Saved {{phone}}, {{amount}}.",
+        "notSaved": "Could not save the respondent."
     }
 }

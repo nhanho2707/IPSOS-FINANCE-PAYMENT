@@ -199,6 +199,8 @@ const [actionState, setActionState] = useState<ActionState>({
 
 ### Gifts sent from the web (Gifts page)
 - An import row needs `PhoneNumber`, `Amount` (VND) and `Channel`; `DeliveryMethod` is `sms` when empty. `ImportProjectRespondentsRequest` cleans and checks the rows, `OfflineRespondentImportService` compares them with the project and stores them. Empty ids are numbered `GIFT-0001`, `GIFT-0002`... per project.
+- One respondent can also be typed in, or changed while waiting (`GiftRespondentDialog`). Adding uses the import endpoint with one row and editing (`PUT .../offline/respondents/{id}`) the same rules, so change them in the request and the import service only. `created_by`, `edited_by` and `gift_note` record who and why; survey respondents cannot be edited.
+- Sending from the page (`mode: offline`) uses the stored phone number and delivery method, not the ones in the request, and stops with `status_code` 909 when the gift was edited meanwhile: a page opened earlier must not send to an old number.
 - The amount goes to `project_respondents.gift_amount` and replaces the price table. Always read a gift's value with `ProjectRespondent::giftAmount()`. Files with a `PriceLevel` such as `main` still work and then need province, interviewer and location.
 - `employee_id`, `province_id` and `location_id` can be null, so reports must `leftJoin` employees and provinces; an inner join drops paid gifts.
 - Delivery (`delivery_method`): `sms`; `email` (`RespondentGiftMail`, sent in the request); `qr`, where staff open the code on the Gifts page (GotIt only on this page, Vinnet has no link). Email is refused before anything is bought when there is no address or `MAIL_MAILER` is `log`: that mailer would write the voucher into the log.

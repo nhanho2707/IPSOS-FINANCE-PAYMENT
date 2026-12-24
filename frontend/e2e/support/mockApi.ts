@@ -63,6 +63,12 @@ export const respondents = Array.from({ length: 10 }, (_, i) => ({
     price_level: [50000, 100000, 50000, 200000, 100000][i % 5],
     channel: i % 3 === 0 ? "gotit" : "vinnet",
     delivery_method: ["qr", "sms", "sms", "email", "sms", "sms", "qr", "sms", "sms", "sms"][i],
+    note: i === 0 ? "Bổ sung mẫu bị sót" : null,
+    created_by: i < 4 ? "Nhan Ho" : null,
+    created_at: "2026-10-30T03:15:00Z",
+    edited_by: null,
+    edited_at: null,
+    can_edit: i < 4 && GIFT_STATUSES[i] === "pending",
     can_show_qr: false,
 }));
 

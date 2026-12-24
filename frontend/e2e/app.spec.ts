@@ -246,6 +246,42 @@ test.describe("admin", () => {
         await expect(page.getByRole("dialog", { name: "Edit project information" })).toBeVisible();
     });
 
+    test("sample size and gift prices are edited in place", async ({ page }, testInfo) => {
+        let sent: Record<string, unknown> | null = null;
+        await page.route(apiPath(`${PROJECT}/provinces/prices`), (route) => {
+            if (route.request().method() !== "PUT") return route.fallback();
+            sent = route.request().postDataJSON();
+            return route.fulfill({ json: { status_code: 200, message: "OK" } });
+        });
+        await page.goto(`${PROJECT}/settings`);
+        await page.getByRole("button", { name: "Actions for Hà Nội main" }).click();
+        await page.getByRole("menuitem", { name: "Edit price" }).click();
+
+        const dialog = page.getByRole("dialog", { name: "Edit sample size and gift prices" });
+        await expect(dialog.getByRole("combobox", { name: "Province" })).toBeDisabled();
+        await expect(dialog.getByLabel("Gift price 2")).toHaveValue("50000");
+        await expect(dialog.getByLabel("Gift price 4")).toBeDisabled();
+
+        // Emptying a price to type a new one leaves the next ones alone.
+        await dialog.getByLabel("Gift price 1").fill("");
+        await expect(dialog.getByText("Fill in this price before the next ones")).toBeVisible();
+        await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+        await dialog.getByLabel("Gift price 1").fill("120000");
+        await dialog.getByLabel("Sample size").fill("150");
+        await capture(page, testInfo, "settings-edit-price", { fullPage: false });
+        await dialog.getByRole("button", { name: "Save" }).click();
+        await expect(page.getByText("Saved main prices for Hà Nội.")).toBeVisible();
+        expect(sent).toEqual({ province_id: 1, price_type: "main", sample_size: 150, price: 120000, price_1: 50000, price_2: 0, price_3: 0, price_4: 0, price_5: 0 });
+
+        await page.getByRole("button", { name: "Add price" }).click();
+        const add = page.getByRole("dialog");
+        await add.getByRole("combobox", { name: "Province" }).click();
+        await page.getByRole("option", { name: "Hà Nội" }).click();
+        await add.getByRole("combobox", { name: "Price type" }).click();
+        await page.getByRole("option", { name: "main" }).click();
+        await expect(add.getByText("This province already has prices of this type.", { exact: false })).toBeVisible();
+    });
+
     test("other project pages render", async ({ page }) => {
         for (const [path, heading] of [
             ["parttime-employees", "Interviewers"],

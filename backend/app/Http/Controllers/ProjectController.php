@@ -958,6 +958,9 @@ class ProjectController extends Controller
             $validated = $request->validated();
             $projectProvince = $this->saveProjectPrice($projectId, $validated);
 
+            // Prices decide what respondents are paid, so it must be possible to see who set them.
+            Log::info('Project price saved', ['project_id' => (int) $projectId, 'user_id' => $request->user()?->id] + $validated);
+
             return response()->json([
                 'status_code' => Response::HTTP_OK,
                 'message' => 'Lưu đơn giá thành công.',

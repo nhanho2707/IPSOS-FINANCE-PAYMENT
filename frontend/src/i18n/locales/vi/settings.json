@@ -21,9 +21,7 @@
         "columns": {
             "province": "Tỉnh",
             "sampleSize": "Cỡ mẫu",
-            "priceType": "Loại đơn giá",
-            "price": "Giá (VND)",
-            "priceN": "Giá {{n}} (VND)"
+            "priceType": "Loại đơn giá"
         },
         "actionsFor": "Thao tác cho {{province}} {{type}}",
         "delete": "Xoá giá",
@@ -57,6 +55,13 @@
         "giftPriceN": "Giá quà {{n}}",
         "deleteTitle": "Xoá giá",
         "deleteConfirm": "Xoá",
-        "deleteMessage": "Bạn có chắc muốn xoá giá “{{type}}” của {{province}}?"
+        "deleteMessage": "Bạn có chắc muốn xoá giá “{{type}}” của {{province}}?",
+        "edit": "Sửa giá",
+        "editTitle": "Sửa cỡ mẫu và giá quà",
+        "editDescription": "Giá mới áp dụng cho quà gửi từ lúc này, kể cả đáp viên đang chờ. Quà đã gửi không thay đổi.",
+        "saved": "Đã lưu giá {{type}} của {{province}}.",
+        "alreadyListed": "Tỉnh này đã có giá loại này. Hãy dùng “Sửa giá” trong bảng để thay đổi.",
+        "skipped": "Cần điền mức giá này trước các mức sau",
+        "level": "mức {{level}}"
     }
 }

@@ -2,7 +2,7 @@ import axios from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { Alert, AlertTitle, Autocomplete, Box, Stack, TextField } from "@mui/material";
-import { DeleteOutlineOutlined } from "@mui/icons-material";
+import { DeleteOutlineOutlined, EditOutlined } from "@mui/icons-material";
 import AddIcon from "@mui/icons-material/Add";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import FileUploadIcon from "@mui/icons-material/FileUpload";
@@ -12,27 +12,16 @@ import ResourceTable from "../../components/Table/ResourceTable";
 import RowActions from "../../components/Table/RowActions";
 import FormDialog from "../../components/Dialogs/FormDialog";
 import EmptyState from "../../components/EmptyState";
-import { formatNumber } from "../../utils/format";
+import { formatMoney, formatNumber } from "../../utils/format";
 import ConfirmDialog from "../../components/Dialogs/ConfirmDialog";
 import { ColumnFormat, DEFAULT_ROWS_PER_PAGE } from "../../config/ColumnConfig";
 import { ApiConfig } from "../../config/ApiConfig";
 import { useTranslation } from "react-i18next";
+import { useToast } from "../../contexts/ToastContext";
 
 interface Province {
     id: number;
     name: string;
-}
-
-interface PriceForm {
-    province: Province | null;
-    price_type: string,
-    sample_size: number
-    price: number;
-    price_1: number;
-    price_2: number;
-    price_3: number;
-    price_4: number;
-    price_5: number;
 }
 
 interface PriceRow {
@@ -57,6 +46,20 @@ const SAMPLE_TYPES = [
 const PRICE_FIELDS = ["price", "price_1", "price_2", "price_3", "price_4", "price_5"] as const;
 
 type PriceField = typeof PRICE_FIELDS[number];
+
+const AMOUNT_FIELDS = ["sample_size", ...PRICE_FIELDS] as const;
+
+type AmountField = typeof AMOUNT_FIELDS[number];
+
+// Amounts are kept as typed, so a field can be emptied while a new number is entered.
+interface PriceForm extends Record<AmountField, string> {
+    province: Province | null;
+    price_type: string | null;
+}
+
+const EMPTY_FORM: PriceForm = {
+    province: null, price_type: null, sample_size: "", price: "", price_1: "", price_2: "", price_3: "", price_4: "", price_5: "",
+};
 
 const EXCEL_PROVINCE = "Tỉnh thành";
 const EXCEL_PRICE_TYPE = "Loại Đơn giá";
@@ -100,21 +103,12 @@ const ProvincePricesTable = ({ projectId, canEdit }: Props) => {
     const [provinces, setProvinces] = useState<Province[]>([]);
     const [loading, setLoading] = useState(false);
 
-    const initialProvincePriceData: PriceForm = {
-        province: null,
-        price_type: "",
-        sample_size: 0,
-        price: 0,
-        price_1: 0,
-        price_2: 0,
-        price_3: 0,
-        price_4: 0,
-        price_5: 0
-    };
+    const [ form, setForm ] = useState<PriceForm>(EMPTY_FORM);
+    // The row being changed; null while a new one is added.
+    const [ editingRow, setEditingRow ] = useState<PriceRow | null>(null);
+    const { showToast } = useToast();
 
-    const [ provincePriceData, setProvincePriceData ] = useState<PriceForm>(initialProvincePriceData);
-
-    const [adding, setAdding] = useState(false);
+    const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState("");
     const [rowToDelete, setRowToDelete] = useState<PriceRow | null>(null);
     const [actionState, setActionState] = useState<ActionState>({
@@ -124,7 +118,7 @@ const ProvincePricesTable = ({ projectId, canEdit }: Props) => {
         message: ""
     });
 
-    const [ openCreateProvincePriceDialog, setOpenCreateProvincePriceDialog ] = useState<boolean>(false);
+    const [ formOpen, setFormOpen ] = useState<boolean>(false);
 
     const [importing, setImporting] = useState(false);
     const [importErrors, setImportErrors] = useState<string[]>([]);
@@ -155,51 +149,16 @@ const ProvincePricesTable = ({ projectId, canEdit }: Props) => {
 
     const columns: ColumnFormat[] = [
         { label: t("settings.prices.columns.province"), name: "province_name", type: "string", flex: 2 },
-        { label: t("settings.prices.columns.sampleSize"), name: "sample_size", type: "number", flex: 1
-        },
+        { label: t("settings.prices.columns.sampleSize"), name: "sample_size", type: "number", flex: 1, renderCell: (row: PriceRow) => formatNumber(row.sample_size) },
         { label: t("settings.prices.columns.priceType"), name: "price_type", type: "string", flex: 1 },
-        {
-            label: t("settings.prices.columns.price"),
-            name: "price",
+        // Numbered like the form and the Excel file.
+        ...PRICE_FIELDS.map((field, index): ColumnFormat => ({
+            label: t("settings.prices.giftPriceN", { n: index + 1 }),
+            name: field,
             type: "number",
             flex: 1,
-            renderCell: (row: PriceRow) => formatNumber(row.price),
-        },
-        {
-            label: t("settings.prices.columns.priceN", { n: 1 }),
-            name: "price_1",
-            type: "number",
-            flex: 1,
-            renderCell: (row: PriceRow) => formatNumber(row.price_1),
-        },
-        {
-            label: t("settings.prices.columns.priceN", { n: 2 }),
-            name: "price_2",
-            type: "number",
-            flex: 1,
-            renderCell: (row: PriceRow) => formatNumber(row.price_2),
-        },
-        {
-            label: t("settings.prices.columns.priceN", { n: 3 }),
-            name: "price_3",
-            type: "number",
-            flex: 1,
-            renderCell: (row: PriceRow) => formatNumber(row.price_3),
-        },
-        {
-            label: t("settings.prices.columns.priceN", { n: 4 }),
-            name: "price_4",
-            type: "number",
-            flex: 1,
-            renderCell: (row: PriceRow) => formatNumber(row.price_4),
-        },
-        {
-            label: t("settings.prices.columns.priceN", { n: 5 }),
-            name: "price_5",
-            type: "number",
-            flex: 1,
-            renderCell: (row: PriceRow) => formatNumber(row.price_5),
-        },
+            renderCell: (row: PriceRow) => formatNumber(row[field]),
+        })),
         ...(canEdit ? [{
             label: "",
             name: "actions",
@@ -210,6 +169,7 @@ const ProvincePricesTable = ({ projectId, canEdit }: Props) => {
                 <RowActions
                     menuLabel={t("settings.prices.actionsFor", { province: row.province_name, type: row.price_type })}
                     items={[
+                        { label: t("settings.prices.edit"), icon: EditOutlined, onClick: () => openForm(row) },
                         { label: t("settings.prices.delete"), icon: DeleteOutlineOutlined, tone: "danger", onClick: () => setRowToDelete(row) },
                     ]}
                 />
@@ -217,51 +177,32 @@ const ProvincePricesTable = ({ projectId, canEdit }: Props) => {
         }] : []),
     ];
 
-    const PRICE_CHAIN: (keyof PriceForm)[] = ["sample_size", "price", "price_1", "price_2", "price_3", "price_4", "price_5"];
+    const openForm = (row: PriceRow | null) => {
+        const asText = (amount: number) => (Number(amount) > 0 ? String(Number(amount)) : "");
 
-    const handleProvincePriceDataChange = (field: keyof PriceForm, value: any) => {
-        setProvincePriceData((prev) => {
-            const next: PriceForm = { ...prev, [field]: value };
-
-            if(field === 'province' || field === 'price_type'){
-                if(!(next['province'] && next['price_type'])){
-                    for(let i = 0; i < PRICE_CHAIN.length; i++) {
-                        (next as any)[PRICE_CHAIN[i]] = 0;
-                    }
-                }
-            } else {
-                const chainIndex = PRICE_CHAIN.indexOf(field);
-                const isZeroOrEmpty = value === "" || Number(value) === 0;
-
-                if (chainIndex >= 0 && isZeroOrEmpty) {
-                    for (let i = chainIndex + 1; i < PRICE_CHAIN.length; i++) {
-                        (next as any)[PRICE_CHAIN[i]] = 0;
-                    }
-                }
-            }
-
-            return next;
-        });
-    }
-
-    const isCreateValid =
-        !!provincePriceData.province &&
-        !!provincePriceData.price_type &&
-        Number(provincePriceData.sample_size) > 0 &&
-        [
-            provincePriceData.price,
-            provincePriceData.price_1,
-            provincePriceData.price_2,
-            provincePriceData.price_3,
-            provincePriceData.price_4,
-            provincePriceData.price_5,
-        ].some((p) => Number(p) > 0);
-
-    const handleCloseCreateProvincePriceDialog = () => {
-        setProvincePriceData(initialProvincePriceData);
+        setEditingRow(row);
+        setForm(row ? {
+            province: { id: row.province_id, name: row.province_name },
+            price_type: row.price_type,
+            ...(Object.fromEntries(AMOUNT_FIELDS.map((field) => [field, asText(row[field])])) as Record<AmountField, string>),
+        } : EMPTY_FORM);
         setFormError("");
-        setOpenCreateProvincePriceDialog(false);
-    }
+        setFormOpen(true);
+    };
+
+    const amountOf = (field: AmountField) => Number(form[field]) || 0;
+
+    // Respondents get price 1, 2, 3... by level, so a level may not be skipped.
+    const isSkipped = (field: PriceField) =>
+        amountOf(field) === 0 && PRICE_FIELDS.slice(PRICE_FIELDS.indexOf(field) + 1).some((later) => amountOf(later) > 0);
+
+    // Saving over an existing price would replace it without showing what it was.
+    const alreadyListed = !editingRow && rows.some((row) => row.province_id === form.province?.id && row.price_type === form.price_type);
+
+    const isFormValid =
+        Boolean(form.province && form.price_type) && !alreadyListed &&
+        Number.isInteger(amountOf("sample_size")) && amountOf("sample_size") > 0 && amountOf("price") > 0 &&
+        PRICE_FIELDS.every((field) => amountOf(field) >= 0 && !isSkipped(field));
 
     const getErrorMessage = (error: unknown): string => {
         if (axios.isAxiosError(error)) {
@@ -271,32 +212,26 @@ const ProvincePricesTable = ({ projectId, canEdit }: Props) => {
         return t("settings.prices.genericError");
     }
 
-    const handleAddProvincePrice = async () => {
-        setAdding(true);
+    const handleSavePrice = async () => {
+        setSaving(true);
         setFormError("");
 
         try {
             const url = ApiConfig.project.upsertProjectPrice.replace("{projectId}", projectId.toString());
 
-            const res = await axios.put(url, {
-                province_id: provincePriceData.province?.id,
-                price_type: provincePriceData.price_type,
-                sample_size: Number(provincePriceData.sample_size),
-                price: Number(provincePriceData.price),
-                price_1: Number(provincePriceData.price_1),
-                price_2: Number(provincePriceData.price_2),
-                price_3: Number(provincePriceData.price_3),
-                price_4: Number(provincePriceData.price_4),
-                price_5: Number(provincePriceData.price_5),
+            await axios.put(url, {
+                province_id: form.province?.id,
+                price_type: form.price_type,
+                ...Object.fromEntries(AMOUNT_FIELDS.map((field) => [field, amountOf(field)])),
             }, { headers });
 
-            handleCloseCreateProvincePriceDialog();
-            setActionState({ type: 'add', loading: false, error: false, message: res.data.message });
+            setFormOpen(false);
+            showToast(t("settings.prices.saved", { province: form.province?.name, type: form.price_type }));
             await fetchPrices();
         } catch (e) {
             setFormError(getErrorMessage(e));
         } finally {
-            setAdding(false);
+            setSaving(false);
         }
     };
 
@@ -501,7 +436,7 @@ const ProvincePricesTable = ({ projectId, canEdit }: Props) => {
                                 variant="outlined"
                                 color="inherit"
                                 startIcon={<AddIcon />}
-                                onClick={() => setOpenCreateProvincePriceDialog(true)}
+                                onClick={() => openForm(null)}
                             >
                                 {t("settings.prices.add")}
                             </Button>
@@ -536,108 +471,71 @@ const ProvincePricesTable = ({ projectId, canEdit }: Props) => {
                 }
             />
             <FormDialog
-                open={openCreateProvincePriceDialog}
-                title={t("settings.prices.addTitle")}
-                description={t("settings.prices.addDescription")}
-                error={formError}
-                onClose={handleCloseCreateProvincePriceDialog}
-                onSubmit={handleAddProvincePrice}
-                submitText={t("settings.prices.add")}
-                submitDisabled={!isCreateValid}
-                loading={adding}
+                open={formOpen}
+                title={t(editingRow ? "settings.prices.editTitle" : "settings.prices.addTitle")}
+                description={t(editingRow ? "settings.prices.editDescription" : "settings.prices.addDescription")}
+                error={formError || (alreadyListed ? t("settings.prices.alreadyListed") : null)}
+                onClose={() => setFormOpen(false)}
+                onSubmit={handleSavePrice}
+                submitText={t(editingRow ? "common.actions.save" : "settings.prices.add")}
+                submitDisabled={!isFormValid}
+                loading={saving}
                 maxWidth="xs"
             >
-                    <Stack spacing={2}>
-                        <Autocomplete
-                            size="small"
-                            options={provinces}
-                            value={provincePriceData.province}
-                            getOptionLabel={(o) => o.name}
-                            isOptionEqualToValue={(o, v) => o.id === v.id}
-                            onChange={(_, v) => handleProvincePriceDataChange("province", v)}
-                            fullWidth
-                            renderInput={(params) => <TextField {...params} label={t("settings.prices.columns.province")} />}
-                        />
-                        <Autocomplete
-                            size="small"
-                            options={SAMPLE_TYPES}
-                            value={provincePriceData.price_type}
-                            onChange={(_, v) => handleProvincePriceDataChange("price_type",v)}
-                            fullWidth
-                            renderInput={(params) => <TextField {...params} label={t("settings.prices.columns.priceType")} />}
-                        />
-                        <TextField
-                            size="small"
-                            label={t("settings.prices.columns.sampleSize")}
-                            type="number"
-                            disabled={!provincePriceData.province || !provincePriceData.price_type}
-                            value={provincePriceData.sample_size}
-                            onChange={(e) => handleProvincePriceDataChange("sample_size", e.target.value)}
-                            fullWidth
-                            slotProps={{ htmlInput: { min: 0 } }}
+                <Stack spacing={2}>
+                    <Autocomplete
+                        size="small"
+                        options={provinces}
+                        value={form.province}
+                        disabled={Boolean(editingRow)}
+                        getOptionLabel={(option) => option.name}
+                        isOptionEqualToValue={(option, value) => option.id === value.id}
+                        onChange={(_event, province) => setForm((current) => ({ ...current, province }))}
+                        fullWidth
+                        renderInput={(params) => <TextField {...params} label={t("settings.prices.columns.province")} />}
+                    />
+                    <Autocomplete
+                        size="small"
+                        options={SAMPLE_TYPES}
+                        value={form.price_type}
+                        disabled={Boolean(editingRow)}
+                        onChange={(_event, priceType) => setForm((current) => ({ ...current, price_type: priceType }))}
+                        fullWidth
+                        renderInput={(params) => <TextField {...params} label={t("settings.prices.columns.priceType")} />}
+                    />
+                    <TextField
+                        size="small"
+                        label={t("settings.prices.columns.sampleSize")}
+                        type="number"
+                        value={form.sample_size}
+                        onChange={(event) => setForm((current) => ({ ...current, sample_size: event.target.value }))}
+                        fullWidth
+                        slotProps={{ htmlInput: { min: 1, step: 1 } }}
+                    />
+                    {PRICE_FIELDS.map((field, index) => {
+                        const amount = amountOf(field);
+                        const skipped = isSkipped(field);
 
-                        />
-                        <TextField
-                            size="small"
-                            label={t("settings.prices.giftPriceN", { n: 1 })}
-                            type="number"
-                            disabled={provincePriceData.sample_size == 0}
-                            value={provincePriceData.price}
-                            onChange={(e) => handleProvincePriceDataChange("price", e.target.value)}
-                            fullWidth
-                            slotProps={{ htmlInput: { min: 0 } }}
-                        />
-                        <TextField
-                            size="small"
-                            label={t("settings.prices.giftPriceN", { n: 2 })}
-                            type="number"
-                            disabled={provincePriceData.price == 0}
-                            value={provincePriceData.price_1}
-                            onChange={(e) => handleProvincePriceDataChange("price_1", e.target.value)}
-                            fullWidth
-                            slotProps={{ htmlInput: { min: 0 } }}
-                        />
-                        <TextField
-                            size="small"
-                            label={t("settings.prices.giftPriceN", { n: 3 })}
-                            type="number"
-                            disabled={provincePriceData.price_1 == 0}
-                            value={provincePriceData.price_2}
-                            onChange={(e) => handleProvincePriceDataChange("price_2", e.target.value)}
-                            fullWidth
-                            slotProps={{ htmlInput: { min: 0 } }}
-                        />
-                        <TextField
-                            size="small"
-                            label={t("settings.prices.giftPriceN", { n: 4 })}
-                            type="number"
-                            disabled={provincePriceData.price_2 == 0}
-                            value={provincePriceData.price_3}
-                            onChange={(e) => handleProvincePriceDataChange("price_3", e.target.value)}
-                            fullWidth
-                            slotProps={{ htmlInput: { min: 0 } }}
-                        />
-                        <TextField
-                            size="small"
-                            label={t("settings.prices.giftPriceN", { n: 5 })}
-                            type="number"
-                            disabled={provincePriceData.price_3 == 0}
-                            value={provincePriceData.price_4}
-                            onChange={(e) => handleProvincePriceDataChange("price_4", e.target.value)}
-                            fullWidth
-                            slotProps={{ htmlInput: { min: 0 } }}
-                        />
-                        <TextField
-                            size="small"
-                            label={t("settings.prices.giftPriceN", { n: 6 })}
-                            type="number"
-                            disabled={provincePriceData.price_4 == 0}
-                            value={provincePriceData.price_5}
-                            onChange={(e) => handleProvincePriceDataChange("price_5", e.target.value)}
-                            fullWidth
-                            slotProps={{ htmlInput: { min: 0 } }}
-                        />
-                    </Stack>
+                        return (
+                            <TextField
+                                key={field}
+                                size="small"
+                                label={t("settings.prices.giftPriceN", { n: index + 1 })}
+                                type="number"
+                                // The next level opens once the one before it is filled in.
+                                disabled={index > 0 && amount === 0 && !skipped && amountOf(PRICE_FIELDS[index - 1]) === 0}
+                                value={form[field]}
+                                onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value }))}
+                                error={skipped}
+                                helperText={skipped
+                                    ? t("settings.prices.skipped")
+                                    : amount > 0 && [formatMoney(amount), form.price_type && t("settings.prices.level", { level: index === 0 ? form.price_type : `${form.price_type}_${index}` })].filter(Boolean).join(" · ")}
+                                fullWidth
+                                slotProps={{ htmlInput: { min: 0, step: 1000 } }}
+                            />
+                        );
+                    })}
+                </Stack>
             </FormDialog>
 
             <ConfirmDialog

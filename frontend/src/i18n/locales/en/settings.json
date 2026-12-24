@@ -21,9 +21,7 @@
         "columns": {
             "province": "Province",
             "sampleSize": "Sample size",
-            "priceType": "Price type",
-            "price": "Price (VND)",
-            "priceN": "Price {{n}} (VND)"
+            "priceType": "Price type"
         },
         "actionsFor": "Actions for {{province}} {{type}}",
         "delete": "Delete price",
@@ -57,6 +55,13 @@
         "giftPriceN": "Gift price {{n}}",
         "deleteTitle": "Delete price",
         "deleteConfirm": "Delete",
-        "deleteMessage": "Are you sure you want to delete the “{{type}}” price for {{province}}?"
+        "deleteMessage": "Are you sure you want to delete the “{{type}}” price for {{province}}?",
+        "edit": "Edit price",
+        "editTitle": "Edit sample size and gift prices",
+        "editDescription": "New prices apply to gifts sent from now on, also to respondents still waiting. Gifts already sent do not change.",
+        "saved": "Saved {{type}} prices for {{province}}.",
+        "alreadyListed": "This province already has prices of this type. Use Edit price in the table to change them.",
+        "skipped": "Fill in this price before the next ones",
+        "level": "level {{level}}"
     }
 }

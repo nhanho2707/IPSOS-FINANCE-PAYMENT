@@ -4,6 +4,8 @@ namespace App\Exports;
 
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use App\Constants\TransactionStatus;
+use App\Models\ProjectGotItVoucherTransaction;
 use App\Services\VinnetService;
 
 class TransactionsExport extends StreamedXlsxExport
@@ -21,49 +23,82 @@ class TransactionsExport extends StreamedXlsxExport
         $this->vinnetService = $vinnetService;
     }
 
+    /**
+     * One row per paid Vinnet card and per GotIt voucher, also the vouchers GotIt cancelled later. They are listed
+     * side by side because a respondent whose voucher was cancelled may have been paid through Vinnet afterwards.
+     */
+    private function transactions(): Builder
+    {
+        $period = [$this->fromDate, $this->toDate];
+
+        $gotit = DB::table('project_gotit_voucher_transactions')
+            ->where(fn ($query) => $query
+                ->where('voucher_status', ProjectGotItVoucherTransaction::STATUS_VOUCHER_SUCCESS)
+                ->orWhere('voucher_status', 'like', ProjectGotItVoucherTransaction::CANCELLED_PATTERN))
+            ->whereBetween('created_at', $period)
+            ->select([
+                'project_respondent_id',
+                DB::raw("'gotit' as channel"),
+                'id',
+                'transaction_ref_id as transaction_id',
+                'invoice_comment',
+                'created_at',
+                'voucher_value as amount',
+                DB::raw('NULL as discount'),
+                DB::raw('NULL as payment_amt'),
+                'voucher_value as thanh_toan',
+                'voucher_status as status',
+            ]);
+
+        return DB::table('project_vinnet_transactions')
+            ->where('vinnet_token_message', TransactionStatus::VINNET_SUCCESS)
+            ->whereBetween('created_at', $period)
+            ->select([
+                'project_respondent_id',
+                DB::raw("'vinnet' as channel"),
+                'id',
+                'vinnet_payservice_requuid as transaction_id',
+                'vinnet_invoice_comment as invoice_comment',
+                'created_at',
+                'total_amt as amount',
+                'discount',
+                'payment_amt',
+                DB::raw('payment_amt / 1.1 as thanh_toan'),
+                'vinnet_token_message as status',
+            ])
+            ->unionAll($gotit);
+    }
+
     public function query(): Builder
     {
-        return DB::table('project_respondents as pr')
-                    ->leftJoin('project_vinnet_transactions as pvt', function($join) {
-                        $join->on('pr.id', '=', 'pvt.project_respondent_id')
-                            ->where('pvt.vinnet_token_message', 'like', 'Thành công');
-                    })
-                    ->leftJoin('project_gotit_voucher_transactions as pgv', 'pr.id', '=', 'pgv.project_respondent_id')
+        return DB::query()
+                    ->fromSub($this->transactions(), 't')
+                    ->join('project_respondents as pr', 'pr.id', '=', 't.project_respondent_id')
                     ->join('projects as p', 'p.id', '=', 'pr.project_id')
                     ->leftJoin('provinces as pv', 'pv.id', '=', 'pr.province_id')
                     ->leftJoin('employees as ep', 'ep.id', '=', 'pr.employee_id')
-                    ->where(function($q){
-                        $q->whereIn(DB::raw("COALESCE(pvt.vinnet_token_message, pgv.voucher_status)"), [
-                            'Thành công',
-                            'Voucher được cập nhật thành công.'
-                        ])
-                        ->orWhereRaw("COALESCE(pvt.vinnet_token_message, pgv.voucher_status) like 'Voucher được cancelled by GotIt ngày%'");
-                    })
                     ->whereIn('pr.channel', [
                         'vinnet',
                         'gotit',
                         'other',
                         'email'
                     ])
-                    ->whereBetween(DB::raw("COALESCE(pvt.created_at, pgv.created_at)"),[
-                        $this->fromDate,
-                        $this->toDate
-                    ])
                     ->orderBy('pr.id')
+                    ->orderBy('t.created_at')
+                    ->orderBy('t.id')
                     ->select([
-                        DB::raw("MONTH(COALESCE(pvt.created_at, pgv.created_at)) as month"),
-                        DB::raw("COALESCE(pvt.vinnet_invoice_comment, pgv.invoice_comment) as invoice_comment"),
-                        DB::raw("COALESCE(pvt.vinnet_payservice_requuid, pgv.transaction_ref_id) as transaction_id"),
+                        DB::raw('MONTH(t.created_at) as month'),
+                        't.invoice_comment',
+                        't.transaction_id',
                         'pr.service_code',
-                        DB::raw("COALESCE(pvt.created_at, pgv.created_at) as created_at"),
-                        // The provider of the transaction on this row; pr.channel can say 'other' after a refusal.
-                        DB::raw("CASE WHEN pvt.id IS NULL THEN 'gotit' ELSE 'vinnet' END as channel"),
+                        't.created_at',
+                        't.channel',
                         'pr.phone_number',
-                        DB::raw("COALESCE(pvt.total_amt, pgv.voucher_value) as amount"),
-                        'pvt.discount',
-                        'pvt.payment_amt',
-                        DB::raw("COALESCE(pvt.payment_amt / 1.1, pgv.voucher_value) as thanh_toan"),
-                        DB::raw("COALESCE(pvt.vinnet_token_message, pgv.voucher_status) as status"),
+                        't.amount',
+                        't.discount',
+                        't.payment_amt',
+                        't.thanh_toan',
+                        't.status',
                         'p.project_name',
                         'pv.name as province_name',
                         'p.internal_code',

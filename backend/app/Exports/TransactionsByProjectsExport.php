@@ -4,6 +4,7 @@ namespace App\Exports;
 
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use App\Models\ProjectGotItVoucherTransaction;
 use App\Services\VinnetService;
 
 class TransactionsByProjectsExport extends StreamedXlsxExport
@@ -60,7 +61,7 @@ class TransactionsByProjectsExport extends StreamedXlsxExport
                                     ->orWhere(
                                         'voucher_status',
                                         'LIKE',
-                                        'Voucher được cancelled by Gotit ngày%'
+                                        ProjectGotItVoucherTransaction::CANCELLED_PATTERN
                                     )
                                     ->groupBy('project_respondent_id');
 
@@ -102,7 +103,8 @@ class TransactionsByProjectsExport extends StreamedXlsxExport
                         'pr.environment',
                         'pr.delivery_method',
                         DB::raw("COALESCE(vt.total_amount, gt.total_amount) as amount"),
-                        DB::raw("COALESCE(vt.statuses, gt.statuses) as status"),
+                        // Both, so a cancelled voucher still shows when the respondent was paid through Vinnet afterwards.
+                        DB::raw("CONCAT_WS('###', vt.statuses, gt.statuses) as status"),
                         DB::raw("COALESCE(vt.invoice_comments, gt.invoice_comments) as invoice_comment")
                     ]);
     }

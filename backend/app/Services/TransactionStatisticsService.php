@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Constants\TransactionStatus;
+use App\Models\ProjectGotItVoucherTransaction;
 use App\Models\ProjectRespondent;
 use Carbon\Carbon;
 use DateTimeImmutable;
@@ -346,7 +347,7 @@ class TransactionStatisticsService
             ->select('project_respondent_id', DB::raw('MIN(created_at) as gift_time'), DB::raw('SUM(voucher_value) as amount'))
             ->where(function ($q) {
                 $q->where('voucher_status', TransactionStatus::GOTIT_SUCCESS)
-                    ->orWhere('voucher_status', 'LIKE', 'Voucher được cancelled by GotIt ngày%');
+                    ->orWhere('voucher_status', 'LIKE', ProjectGotItVoucherTransaction::CANCELLED_PATTERN);
             })
             ->groupBy('project_respondent_id');
 

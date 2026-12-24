@@ -279,6 +279,16 @@ class TransactionsExportTest extends TestCase
         DB::table('project_gotit_voucher_transactions')->where('project_respondent_id', 2)->update(['invoice_comment' => 'GotIt invoice 2']);
         $respondent(3, 'gotit');
         $gotit(3, 'Voucher được cancelled by GotIt ngày 20/10/2026', '2026-10-07 10:00:00');
+        // The same words with the accents typed as separate characters.
+        $respondent(7, 'gotit');
+        $gotit(7, "Voucher đu\u{031B}o\u{031B}\u{0323}c cancelled by GotIt nga\u{0300}y 21/10/2026", '2026-10-11 10:00:00');
+        // Cancelled by GotIt, then paid through Vinnet: both are listed.
+        $respondent(8, 'vinnet');
+        $gotit(8, 'Voucher được cancelled by GotIt ngày 22/10/2026', '2026-10-12 10:00:00');
+        DB::table('project_vinnet_transactions')->insert([
+            'project_respondent_id' => 8, 'vinnet_payservice_requuid' => 'V8', 'vinnet_token_message' => 'Thành công', 'total_amt' => 100000, 'payment_amt' => 98000,
+            'created_at' => '2026-10-13 10:00:00', 'updated_at' => '2026-10-13 10:00:00',
+        ]);
         $respondent(4, 'gotit');
         $gotit(4, 'Đang xử lý', '2026-10-08 10:00:00');
         $respondent(5, 'gotit');
@@ -294,13 +304,14 @@ class TransactionsExportTest extends TestCase
         $export = new TransactionsExport('2026-10-01 00:00:00', '2026-10-31 23:59:59', 'finance', new VinnetService());
         $rows = $export->query()->get();
 
-        $this->assertSame(['R1', 'R2', 'R3', 'R6'], $rows->pluck('respondent_id')->all());
-        $this->assertSame(['Invoice 1', 'GotIt invoice 2', null, null], $rows->pluck('invoice_comment')->all());
-        $this->assertSame(['V1', 'G2', 'G3', 'G6'], $rows->pluck('transaction_id')->all());
-        $this->assertEquals([10, 10, 10, 10], $rows->pluck('month')->all());
+        $this->assertSame(['R1', 'R2', 'R3', 'R6', 'R7', 'R8', 'R8'], $rows->pluck('respondent_id')->all());
+        $this->assertSame(['Invoice 1', 'GotIt invoice 2', null, null, null, null, null], $rows->pluck('invoice_comment')->all());
+        $this->assertSame(['V1', 'G2', 'G3', 'G6', 'G7', 'G8', 'V8'], $rows->pluck('transaction_id')->all());
+        $this->assertEquals(array_fill(0, 7, 10), $rows->pluck('month')->all());
 
         // The provider comes from the transaction on the row, not from the respondent's channel.
-        $this->assertSame(['vinnet', 'gotit', 'gotit', 'gotit'], $rows->pluck('channel')->all());
+        $this->assertSame(['vinnet', 'gotit', 'gotit', 'gotit', 'gotit', 'gotit', 'vinnet'], $rows->pluck('channel')->all());
+        $this->assertStringContainsString('cancelled by GotIt', $export->map($rows[2])[13]);
         $this->assertSame('DAYONE', $export->map($rows[3])[8]);
         $this->assertEquals(100000, $export->map($rows[3])[12]);
     }

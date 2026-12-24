@@ -354,7 +354,7 @@ class TransactionController extends Controller
                     )
                     ->where(function($q) {
                         $q->whereRaw("COALESCE(pvt.vinnet_token_message, pgt.voucher_status) IN ('Thành công', 'Voucher được cập nhật thành công.')")
-                        ->orWhereRaw("COALESCE(pvt.vinnet_token_message, pgt.voucher_status) LIKE 'Voucher được cancelled by GotIt ngày%'");
+                        ->orWhereRaw('COALESCE(pvt.vinnet_token_message, pgt.voucher_status) LIKE ?', [ProjectGotItVoucherTransaction::CANCELLED_PATTERN]);
                     })
                     ->whereIn('pr.channel', ['vinnet','gotit','other']);
             

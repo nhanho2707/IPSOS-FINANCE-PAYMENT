@@ -22,6 +22,10 @@ class ProjectGotItVoucherTransaction extends Model
     const STATUS_OPT_INCORRECT = 'OPT không hợp lệ.';
     const STATUS_QUANTITY_INCORRECT = 'Quantity không hợp lệ.';
 
+    // "Voucher được cancelled by GotIt ngày ...", which Finance writes by hand. Only the part without accents is
+    // matched: the same Vietnamese letters typed on another keyboard are different characters to LIKE.
+    const CANCELLED_PATTERN = '%cancelled by GotIt%';
+
     const STATUS_TRANSACTION_FAILED = 'Giao dịch được thực hiện không qua quá trình phỏng vấn.';
     const STATUS_TRANSACTION_TEST = 'Giao dịch test đang được thực hiện';
 

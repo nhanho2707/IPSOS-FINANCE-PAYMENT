@@ -206,6 +206,7 @@ const Transactions = () => {
 
     const [ selectedProjects, setSelectedProjects ] = useState<ProjectData[]>([]);
 
+    const [ loadingExportCancelled, setLoadingExportCancelled ] = useState<boolean>(false);
     const [ exportError, setExportError ] = useState<string>("");
 
     const projectParam = Number(searchParams.get("project")) || 0;
@@ -415,6 +416,27 @@ const Transactions = () => {
         }
     }
 
+    const handleExportCancelled = async () => {
+        try {
+            setLoadingExportCancelled(true);
+            setExportError("");
+
+            const response = await axios.get(ApiConfig.functions.exportCancelledVouchers, {
+                responseType: 'blob',
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            });
+
+            saveBlob(response.data, `cancelled_vouchers_${dayjs().format("YYYYMMDD")}.xlsx`);
+        } catch(error) {
+            console.error("Export failed", error);
+            setExportError(t("finance.export.failed", { error: await getExportErrorMessage(error) }));
+        } finally {
+            setLoadingExportCancelled(false);
+        }
+    }
+
     const handleExportExcelByProjects = async () => {
         try
         {
@@ -562,76 +584,92 @@ const Transactions = () => {
             )}
 
             {tab === "exports" && (
-                <SectionCard title={t("finance.export.title")} description={t("finance.export.description")}>
-                    {exportError && (
-                        <Alert severity="error" onClose={() => setExportError("")} sx={{ mb: 2 }}>
-                            {exportError}
-                        </Alert>
-                    )}
-                    <Grid container spacing={3}>
-                        <Grid size={{ xs: 12, md: 5 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>{t("finance.export.byDate")}</Typography>
-                            <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start", flexWrap: "wrap" }}>
-                                <DateRangeField
-                                    label={t("finance.export.dates")}
-                                    from={fromDate}
-                                    to={toDate}
-                                    onChange={(from, to) => {
-                                        setFromDate(from);
-                                        setToDate(to);
-                                    }}
-                                />
+                <Box>
+                    <SectionCard title={t("finance.export.title")} description={t("finance.export.description")}>
+                        {exportError && (
+                            <Alert severity="error" onClose={() => setExportError("")} sx={{ mb: 2 }}>
+                                {exportError}
+                            </Alert>
+                        )}
+                        <Grid container spacing={3}>
+                            <Grid size={{ xs: 12, md: 5 }}>
+                                <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>{t("finance.export.byDate")}</Typography>
+                                <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start", flexWrap: "wrap" }}>
+                                    <DateRangeField
+                                        label={t("finance.export.dates")}
+                                        from={fromDate}
+                                        to={toDate}
+                                        onChange={(from, to) => {
+                                            setFromDate(from);
+                                            setToDate(to);
+                                        }}
+                                    />
+                                    <Button
+                                        variant="outlined"
+                                        color="inherit"
+                                        startIcon={<FileDownloadOutlinedIcon />}
+                                        loading={loadingExport}
+                                        loadingPosition="start"
+                                        disabled={!fromDate || !toDate}
+                                        onClick={handleExport}
+                                    >
+                                        {t("finance.export.button")}
+                                    </Button>
+                                </Box>
+                            </Grid>
+                            <Grid size={{ xs: 12, md: 7 }}>
+                                <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>{t("finance.export.byProject")}</Typography>
+                                <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
+                                    <Autocomplete
+                                        multiple
+                                        disableCloseOnSelect
+                                        limitTags={2}
+                                        options={data.projects || []}
+                                        value={selectedProjects}
+                                        onChange={(_event, newValue) => setSelectedProjects(newValue)}
+                                        getOptionLabel={projectLabel}
+                                        renderOption={(props, option, { selected }) => (
+                                            <li {...props}>
+                                                <Checkbox size="small" sx={{ mr: 1 }} checked={selected} />
+                                                {projectLabel(option)}
+                                            </li>
+                                        )}
+                                        renderInput={(params) => (
+                                            <TextField {...params} size="small" label={t("finance.export.projects")} placeholder={selectedProjects.length ? "" : t("finance.export.chooseProjects")} />
+                                        )}
+                                        sx={{ flex: 1, minWidth: 0 }}
+                                    />
+                                    <Button
+                                        variant="outlined"
+                                        color="inherit"
+                                        startIcon={<FileDownloadOutlinedIcon />}
+                                        loading={loadingExportByProjects}
+                                        loadingPosition="start"
+                                        disabled={selectedProjects.length === 0}
+                                        onClick={handleExportExcelByProjects}
+                                        sx={{ flexShrink: 0 }}
+                                    >
+                                        {t("finance.export.button")}
+                                    </Button>
+                                </Box>
+                            </Grid>
+                            <Grid size={12}>
+                                <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("finance.export.cancelled")}</Typography>
+                                <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>{t("finance.export.cancelledHint")}</Typography>
                                 <Button
                                     variant="outlined"
                                     color="inherit"
                                     startIcon={<FileDownloadOutlinedIcon />}
-                                    loading={loadingExport}
+                                    loading={loadingExportCancelled}
                                     loadingPosition="start"
-                                    disabled={!fromDate || !toDate}
-                                    onClick={handleExport}
+                                    onClick={handleExportCancelled}
                                 >
-                                    {t("finance.export.button")}
+                                    {t("finance.export.cancelledButton")}
                                 </Button>
-                            </Box>
+                            </Grid>
                         </Grid>
-                        <Grid size={{ xs: 12, md: 7 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>{t("finance.export.byProject")}</Typography>
-                            <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
-                                <Autocomplete
-                                    multiple
-                                    disableCloseOnSelect
-                                    limitTags={2}
-                                    options={data.projects || []}
-                                    value={selectedProjects}
-                                    onChange={(_event, newValue) => setSelectedProjects(newValue)}
-                                    getOptionLabel={projectLabel}
-                                    renderOption={(props, option, { selected }) => (
-                                        <li {...props}>
-                                            <Checkbox size="small" sx={{ mr: 1 }} checked={selected} />
-                                            {projectLabel(option)}
-                                        </li>
-                                    )}
-                                    renderInput={(params) => (
-                                        <TextField {...params} size="small" label={t("finance.export.projects")} placeholder={selectedProjects.length ? "" : t("finance.export.chooseProjects")} />
-                                    )}
-                                    sx={{ flex: 1, minWidth: 0 }}
-                                />
-                                <Button
-                                    variant="outlined"
-                                    color="inherit"
-                                    startIcon={<FileDownloadOutlinedIcon />}
-                                    loading={loadingExportByProjects}
-                                    loadingPosition="start"
-                                    disabled={selectedProjects.length === 0}
-                                    onClick={handleExportExcelByProjects}
-                                    sx={{ flexShrink: 0 }}
-                                >
-                                    {t("finance.export.button")}
-                                </Button>
-                            </Box>
-                        </Grid>
-                    </Grid>
-                </SectionCard>
+                    </SectionCard>
+                </Box>
             )}
 
             <FormDialog

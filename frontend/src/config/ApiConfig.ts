@@ -88,6 +88,7 @@ export const ApiConfig = {
   },
 
   functions: {
+    exportCancelledVouchers: `${host}/api/transaction-management/cancelled-vouchers/export`,
     exportTransactions: `${host}/api/transaction-management/export`,
     exportTransactionsByProjecs: `${host}/api/transaction-management/projects/export`
   },

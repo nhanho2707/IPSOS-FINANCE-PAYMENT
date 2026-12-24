@@ -47,7 +47,10 @@
         "projects": "Dự án",
         "chooseProjects": "Chọn dự án",
         "button": "Xuất",
-        "failed": "Xuất file không thành công: {{error}}"
+        "failed": "Xuất file không thành công: {{error}}",
+        "cancelled": "Voucher bị GotIt huỷ",
+        "cancelledHint": "Gồm tất cả voucher bị huỷ, bất kể ngày tặng quà. Cùng cột với file theo ngày, nên dò được theo cột MÃ ĐƠN HÀNG.",
+        "cancelledButton": "Xuất voucher bị huỷ"
     },
     "deposit": {
         "title": "Nạp tiền vào GotIt",

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exports\CancelledVouchersExport;
 use App\Exports\StreamedXlsxExport;
 use App\Exports\TransactionsByProjectsExport;
 use App\Exports\TransactionsExport;
@@ -314,5 +315,12 @@ class TransactionsExportTest extends TestCase
         $this->assertStringContainsString('cancelled by GotIt', $export->map($rows[2])[13]);
         $this->assertSame('DAYONE', $export->map($rows[3])[8]);
         $this->assertEquals(100000, $export->map($rows[3])[12]);
+
+        // The cancelled vouchers on their own, also the ones bought outside the period above.
+        $respondent(9, 'gotit');
+        $gotit(9, 'Voucher được cancelled by GotIt ngày 23/10/2026', '2025-03-01 10:00:00');
+        $cancelled = new CancelledVouchersExport('finance', new VinnetService());
+        $this->assertSame(['G3', 'G7', 'G8', 'G9'], $cancelled->query()->pluck('transaction_id')->all());
+        $this->assertSame($export->headings(), $cancelled->headings());
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Exports\CancelledVouchersExport;
 use App\Exports\TransactionsExport;
 use App\Exports\TransactionsByProjectsExport;
 use Illuminate\Support\Facades\Auth;
@@ -32,6 +33,13 @@ class ExportController extends Controller
                         . '.xlsx';
         
         return (new TransactionsExport($fromDate, $toDate, $logged_in_user, $vinnetService))->download($excelName);
+    }
+
+    public function exportCancelledVouchers(VinnetService $vinnetService)
+    {
+        $this->prepareLongRunningExport();
+
+        return (new CancelledVouchersExport(Auth::user()->username, $vinnetService))->download('cancelled_vouchers.xlsx');
     }
 
     public function exportTransactionByProjects(Request $request, VinnetService $vinnetService)

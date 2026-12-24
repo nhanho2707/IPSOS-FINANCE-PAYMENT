@@ -211,7 +211,7 @@ const [actionState, setActionState] = useState<ActionState>({
 
 ### Excel exports
 - Backend exports go through `XlsxStreamWriter`. A column headed `Symphony` is always written as text (`TEXT_HEADINGS`), so new exports get it by using that heading; add other codes there.
-- Finance reports also list vouchers GotIt cancelled (`ProjectGotItVoucherTransaction::CANCELLED_PATTERN`; the status is typed by hand). The export by date has one row per transaction, in the period the gift was bought, whatever happened to it later.
+- Finance reports also list vouchers GotIt cancelled (`ProjectGotItVoucherTransaction::CANCELLED_PATTERN`; the status is typed by hand). The export by date has one row per transaction, in the period the gift was bought, whatever happened to it later; `CancelledVouchersExport` lists all cancelled vouchers with the same columns, without a period.
 
 ### Respondent-facing endpoints
 - The gift routes (`/project-management/vinnet/*`, `/gotit/*`, `/project/*`) have no login; the respondent token is the credential. Looking a gift up again (`check-transaction`) needs the token of the respondent who owns that transaction (`ProjectRespondentTokenService::respondentForTransactionLookup`).

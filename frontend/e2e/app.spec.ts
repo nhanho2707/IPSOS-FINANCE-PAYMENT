@@ -113,6 +113,10 @@ test.describe("admin", () => {
         await page.getByRole("tab", { name: "Exports" }).click();
         await expect(page.getByRole("heading", { name: "Export transactions" })).toBeVisible();
         await expect(page).toHaveURL(/tab=exports$/);
+        const cancelled = page.waitForEvent("download");
+        await page.getByRole("button", { name: "Export cancelled vouchers" }).click();
+        expect((await cancelled).suggestedFilename()).toBe("cancelled_vouchers_20261102.xlsx");
+        await capture(page, testInfo, "finance-exports", { fullPage: false });
     });
 
     test("finance: GotIt deposits are added with a note and listed in the history", async ({ page }, testInfo) => {

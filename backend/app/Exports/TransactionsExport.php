@@ -27,28 +27,15 @@ class TransactionsExport extends StreamedXlsxExport
      * One row per paid Vinnet card and per GotIt voucher, also the vouchers GotIt cancelled later. They are listed
      * side by side because a respondent whose voucher was cancelled may have been paid through Vinnet afterwards.
      */
-    private function transactions(): Builder
+    protected function transactions(): Builder
     {
         $period = [$this->fromDate, $this->toDate];
 
-        $gotit = DB::table('project_gotit_voucher_transactions')
+        $gotit = $this->gotitVouchers()
             ->where(fn ($query) => $query
                 ->where('voucher_status', ProjectGotItVoucherTransaction::STATUS_VOUCHER_SUCCESS)
                 ->orWhere('voucher_status', 'like', ProjectGotItVoucherTransaction::CANCELLED_PATTERN))
-            ->whereBetween('created_at', $period)
-            ->select([
-                'project_respondent_id',
-                DB::raw("'gotit' as channel"),
-                'id',
-                'transaction_ref_id as transaction_id',
-                'invoice_comment',
-                'created_at',
-                'voucher_value as amount',
-                DB::raw('NULL as discount'),
-                DB::raw('NULL as payment_amt'),
-                'voucher_value as thanh_toan',
-                'voucher_status as status',
-            ]);
+            ->whereBetween('created_at', $period);
 
         return DB::table('project_vinnet_transactions')
             ->where('vinnet_token_message', TransactionStatus::VINNET_SUCCESS)
@@ -67,6 +54,23 @@ class TransactionsExport extends StreamedXlsxExport
                 'vinnet_token_message as status',
             ])
             ->unionAll($gotit);
+    }
+
+    protected function gotitVouchers(): Builder
+    {
+        return DB::table('project_gotit_voucher_transactions')->select([
+            'project_respondent_id',
+            DB::raw("'gotit' as channel"),
+            'id',
+            'transaction_ref_id as transaction_id',
+            'invoice_comment',
+            'created_at',
+            'voucher_value as amount',
+            DB::raw('NULL as discount'),
+            DB::raw('NULL as payment_amt'),
+            'voucher_value as thanh_toan',
+            'voucher_status as status',
+        ]);
     }
 
     public function query(): Builder

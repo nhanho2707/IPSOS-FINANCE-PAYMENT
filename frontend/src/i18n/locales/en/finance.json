@@ -47,7 +47,10 @@
         "projects": "Projects",
         "chooseProjects": "Choose projects",
         "button": "Export",
-        "failed": "Export failed: {{error}}"
+        "failed": "Export failed: {{error}}",
+        "cancelled": "Vouchers cancelled by GotIt",
+        "cancelledHint": "All of them, whenever the gift was sent. Same columns as the file by date, so rows can be matched by order code (MÃ ĐƠN HÀNG).",
+        "cancelledButton": "Export cancelled vouchers"
     },
     "deposit": {
         "title": "Add GotIt deposit",

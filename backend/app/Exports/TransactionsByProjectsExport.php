@@ -4,6 +4,7 @@ namespace App\Exports;
 
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use App\Models\ProjectGotItVoucherTransaction;
 use App\Services\VinnetService;
 
 class TransactionsByProjectsExport extends StreamedXlsxExport
@@ -60,15 +61,15 @@ class TransactionsByProjectsExport extends StreamedXlsxExport
                                     ->orWhere(
                                         'voucher_status',
                                         'LIKE',
-                                        'Voucher được cancelled by Gotit ngày%'
+                                        ProjectGotItVoucherTransaction::CANCELLED_PATTERN
                                     )
                                     ->groupBy('project_respondent_id');
 
         return DB::table('project_respondents as pr')
                     ->leftJoin('projects as p', 'p.id', '=', 'pr.project_id')
                     ->join('project_details as pd', 'pd.project_id', '=', 'p.id')
-                    ->join('provinces as pv', 'pv.id', '=', 'pr.province_id')
-                    ->join('employees as emp', 'emp.id', '=', 'pr.employee_id')
+                    ->leftJoin('provinces as pv', 'pv.id', '=', 'pr.province_id')
+                    ->leftJoin('employees as emp', 'emp.id', '=', 'pr.employee_id')
                     ->leftJoinSub($vinnetTransactions, 'vt', function($join){
                         $join->on('vt.project_respondent_id', '=', 'pr.id');
                     })
@@ -102,7 +103,8 @@ class TransactionsByProjectsExport extends StreamedXlsxExport
                         'pr.environment',
                         'pr.delivery_method',
                         DB::raw("COALESCE(vt.total_amount, gt.total_amount) as amount"),
-                        DB::raw("COALESCE(vt.statuses, gt.statuses) as status"),
+                        // Both, so a cancelled voucher still shows when the respondent was paid through Vinnet afterwards.
+                        DB::raw("CONCAT_WS('###', vt.statuses, gt.statuses) as status"),
                         DB::raw("COALESCE(vt.invoice_comments, gt.invoice_comments) as invoice_comment")
                     ]);
     }

@@ -1,0 +1,265 @@
+{
+    "header": {
+        "steps": {
+            "draft": "Nháp",
+            "submitted": "Đã gửi",
+            "fm_confirmed": "FM xem xét",
+            "approved": "Đã duyệt"
+        },
+        "notSubmitted": "Chưa gửi",
+        "waitingFm": "Đang chờ Field Manager",
+        "waitingApproval": "Đang chờ duyệt",
+        "submit": "Gửi để xem xét",
+        "approve": "Duyệt",
+        "confirmFm": "Xác nhận FM đã xem",
+        "newVersion": "Tạo phiên bản mới",
+        "withdrawDraft": "Rút về nháp",
+        "withdrawSubmitted": "Rút về đã gửi",
+        "deleteDraft": "Xoá bản nháp",
+        "version": "Phiên bản",
+        "versionN": "Phiên bản {{version}}",
+        "editing": "Đang sửa",
+        "copyLink": "Sao chép link",
+        "edit": "Sửa",
+        "more": "Thao tác báo giá khác",
+        "ownVersion": "Bạn là người tạo phiên bản này nên cần người khác duyệt.",
+        "label": "Phiên bản và trạng thái",
+        "waitingAnswer_one": "{{count}} góp ý chờ Researcher phản hồi",
+        "waitingAnswer_other": "{{count}} góp ý chờ Researcher phản hồi",
+        "openFeedback_one": "{{count}} góp ý chưa xử lý",
+        "openFeedback_other": "{{count}} góp ý chưa xử lý",
+        "compareWith": "So sánh với",
+        "compareNone": "Không so sánh",
+        "history": "Góp ý và lịch sử",
+        "notYours": "Chỉ người tạo phiên bản này hoặc Admin mới gửi được.",
+        "saveFirst": "Hãy lưu thay đổi trước",
+        "loadingForm": "Đang tải form…",
+        "missingFields_one": "Còn {{count}} trường bắt buộc chưa điền",
+        "missingFields_other": "Còn {{count}} trường bắt buộc chưa điền",
+        "chooseType": "Hãy chọn loại hình dự án trước"
+    },
+    "page": {
+        "linkCopied": "Đã sao chép link phiên bản {{version}}.",
+        "copyFailed": "Không sao chép được link. Hãy sao chép từ thanh địa chỉ.",
+        "delete": {
+            "title": "Xoá phiên bản",
+            "confirm": "Xoá",
+            "message": "Bạn có chắc muốn xoá phiên bản {{version}}?"
+        },
+        "submit": {
+            "title": "Gửi phiên bản",
+            "confirm": "Gửi",
+            "message": "Gửi phiên bản {{version}} cho Field Manager xem xét? Sau khi gửi sẽ không sửa được, trừ khi rút lại."
+        },
+        "approve": {
+            "title": "Duyệt phiên bản",
+            "confirm": "Duyệt",
+            "message": "Duyệt phiên bản này? Mã, tên, nền tảng và mục tiêu của dự án sẽ được cập nhật theo phiên bản này; Operations và Chi phí ước tính sẽ bị khoá."
+        },
+        "withdraw": {
+            "title": "Rút phiên bản",
+            "confirm": "Rút",
+            "toDraft": "Phiên bản sẽ về nháp và sửa lại được.",
+            "toSubmitted": "Phiên bản sẽ về trạng thái đã gửi và Field Manager cần xác nhận lại.",
+            "reason": "Lý do (không bắt buộc)"
+        },
+        "confirmFm": {
+            "title": "Xác nhận FM đã xem",
+            "confirm": "Xác nhận",
+            "message": "Xác nhận bạn đã xem xong báo giá này?\n\nSau khi xác nhận:\n• FM không thêm góp ý được nữa\n• Researcher có thể duyệt báo giá"
+        },
+        "tabsLabel": "Các phần báo giá",
+        "tabs": {
+            "general": "Thông tin chung",
+            "operations": "Vận hành",
+            "estimatedCost": "Chi phí ước tính"
+        },
+        "generateCost": "Tạo chi phí ước tính",
+        "save": "Lưu",
+        "loadTemplate": "Nạp mẫu",
+        "loadTemplateTitle": "Nạp mẫu",
+        "loadTemplateMessage": "Đặt lại theo mẫu mặc định? Dữ liệu hiện tại sẽ mất.",
+        "reset": "Đặt lại",
+        "newVersionTitle": "Tạo phiên bản mới",
+        "versionN": "Phiên bản {{version}}",
+        "submitNew": "Tạo",
+        "newVersionHint": "Phiên bản mới là bản nháp, lấy sẵn nội dung của bản được chọn. Vận hành và Chi phí ước tính không được chép sang.",
+        "copyFrom": "Chép từ"
+    },
+    "feedback": {
+        "title": "Góp ý cho nhóm {{label}}",
+        "button": "Góp ý",
+        "waiting": "Chờ phản hồi",
+        "answer": "Phản hồi",
+        "new": "Góp ý mới",
+        "responsePlaceholder": "Ghi rõ đã sửa gì, hoặc vì sao giữ nguyên",
+        "writePlaceholder": "Viết góp ý cho researcher…",
+        "send": "Gửi góp ý",
+        "reject": "Không đồng ý",
+        "resolve": "Đã xử lý"
+    },
+    "form": {
+        "projectTypeChange": "Đổi loại dự án có thể ảnh hưởng đến các trường khác. Bạn có chắc muốn đổi?",
+        "confirmChange": "Xác nhận thay đổi",
+        "select": "Chọn…",
+        "from": "Từ",
+        "to": "Đến",
+        "actions": "Thao tác",
+        "chooseFirst": "Hãy chọn “{{field}}” trước.",
+        "appliedOnApproval": "Cập nhật vào dự án khi báo giá được duyệt.",
+        "required": "Bắt buộc",
+        "cellLabel": "{{label}}, dòng {{row}}",
+        "noRows": "Chưa có dòng nào.",
+        "removeRow": "Xoá dòng",
+        "removeRowN": "Xoá dòng {{row}}",
+        "addRow": "Thêm dòng",
+        "total": "Tổng: {{values}}",
+        "rows_one": "{{count}} dòng",
+        "rows_other": "{{count}} dòng",
+        "filled": "Đã điền",
+        "empty": "Để trống",
+        "filledOf": "{{filled}}/{{total}} trường",
+        "missing_one": "Thiếu {{count}} trường bắt buộc",
+        "missing_other": "Thiếu {{count}} trường bắt buộc",
+        "collapseAll": "Thu gọn tất cả",
+        "expandAll": "Mở tất cả",
+        "confirmType": "Đổi sang {{type}}"
+    },
+    "cost": {
+        "columns": {
+            "chi_phi": "Chi phí",
+            "unit": "Đơn vị",
+            "quantity": "Số lượng",
+            "price": "Đơn giá",
+            "amount": "Thành tiền",
+            "actual_expense": "Chi thực tế",
+            "note": "Ghi chú"
+        },
+        "newGroup": "Nhóm mới",
+        "addSubGroup": "Thêm nhóm con",
+        "addItem": "Thêm mục",
+        "deleteGroup": "Xoá nhóm",
+        "title": "Chi phí ước tính",
+        "noData": "Không có dữ liệu",
+        "total": "Tổng",
+        "addGroup": "Thêm nhóm",
+        "addItemButton": "Thêm mục"
+    },
+    "errors": {
+        "versions": "Không tải được các phiên bản báo giá.",
+        "load": "Không tải được báo giá.",
+        "update": "Không cập nhật được báo giá.",
+        "delete": "Không xoá được báo giá.",
+        "clone": "Không nhân bản được báo giá.",
+        "submit": "Không gửi được báo giá.",
+        "confirmFm": "Không xác nhận được FM đã xem.",
+        "approve": "Không duyệt được báo giá.",
+        "withdraw": "Không rút được báo giá.",
+        "feedback": "Không lưu được góp ý.",
+        "response": "Không lưu được phản hồi.",
+        "operations": "Không tải được dữ liệu vận hành.",
+        "form": "Không tải được form.",
+        "history": "Không tải được lịch sử."
+    },
+    "document": {
+        "cleared": "(để trống)",
+        "rowAdded": "Dòng mới",
+        "rowRemoved": "Đã xoá",
+        "changedSince": "Đã đổi so với v{{version}}",
+        "emptySection": "Không có thông tin",
+        "changes_one": "Phiên bản {{version}} có {{count}} thay đổi so với phiên bản {{other}}. Giá trị cũ bị gạch ngang.",
+        "changes_other": "Phiên bản {{version}} có {{count}} thay đổi so với phiên bản {{other}}. Giá trị cũ bị gạch ngang.",
+        "noChanges": "Phiên bản {{version}} có Thông tin chung giống hệt phiên bản {{other}}.",
+        "hiddenEmpty_one": "{{n}} trường để trống đang được ẩn.",
+        "hiddenEmpty_other": "{{n}} trường để trống đang được ẩn.",
+        "showingEmpty": "Đang hiện cả trường để trống.",
+        "showEmpty": "Hiện trường trống",
+        "hideEmpty": "Ẩn trường trống"
+    },
+    "outline": {
+        "label": "Mục lục báo giá",
+        "goTo": "Đi tới nhóm",
+        "filled": "Đã điền",
+        "missing": "Thiếu trường bắt buộc",
+        "pending": "Có góp ý chờ xử lý",
+        "empty": "Để trống",
+        "missingN": "Thiếu {{n}}",
+        "changed": "Đổi",
+        "required": "Đã điền {{filled}}/{{total}} trường bắt buộc",
+        "sections_one": "{{count}} nhóm",
+        "sections_other": "{{count}} nhóm",
+        "withFeedback_one": "{{count}} có góp ý",
+        "withFeedback_other": "{{count}} có góp ý"
+    },
+    "panel": {
+        "label": "Góp ý và lịch sử",
+        "feedback": "Góp ý ({{n}})",
+        "history": "Lịch sử",
+        "open": "Chưa xử lý ({{n}})",
+        "all": "Tất cả ({{n}})",
+        "noFeedback": "Chưa có góp ý nào",
+        "howToWrite": "Bấm nút Góp ý ở từng nhóm để viết.",
+        "noHistory": "Chưa ghi nhận gì",
+        "answerAfterSubmit": "Phản hồi được góp ý sau khi gửi lại phiên bản.",
+        "waitingForResearcher": "Bạn xác nhận được khi Researcher đã phản hồi hết góp ý."
+    },
+    "history": {
+        "created": "tạo phiên bản {{version}}",
+        "created_from": "tạo phiên bản {{version}} từ phiên bản {{from}}",
+        "submitted": "gửi phiên bản {{version}}",
+        "fm_confirmed": "xác nhận đã xem phiên bản {{version}}",
+        "approved": "duyệt phiên bản {{version}}",
+        "withdrawn": "rút phiên bản {{version}}",
+        "deleted": "xoá phiên bản {{version}}",
+        "feedback_added": "góp ý nhóm {{section}} (phiên bản {{version}})",
+        "feedback_answered": "phản hồi góp ý nhóm {{section}} (phiên bản {{version}})",
+        "renumbered": "Đổi thành phiên bản {{version}} do số cũ bị trùng"
+    },
+    "saveBar": {
+        "label": "Lưu thay đổi",
+        "unsaved": "Có thay đổi chưa lưu",
+        "saved": "Đã lưu lúc {{time}}",
+        "noChanges": "Chưa có thay đổi",
+        "discard": "Huỷ thay đổi",
+        "done": "Xong",
+        "saveDraft": "Lưu nháp"
+    },
+    "discard": {
+        "title": "Huỷ thay đổi",
+        "message": "Mọi thay đổi từ lần lưu gần nhất sẽ mất.",
+        "confirm": "Huỷ thay đổi"
+    },
+    "leave": {
+        "title": "Rời trang mà chưa lưu?",
+        "message": "Các thay đổi trên trang này chưa được lưu.",
+        "confirm": "Rời trang",
+        "stay": "Ở lại"
+    },
+    "done": {
+        "submitted": "Đã gửi phiên bản {{version}}.",
+        "approved": "Đã duyệt phiên bản {{version}}.",
+        "confirmed": "Đã xác nhận xem xong phiên bản {{version}}.",
+        "deleted": "Đã xoá phiên bản {{version}}.",
+        "withdrawn": "Đã rút phiên bản {{version}}.",
+        "feedback": "Đã gửi góp ý.",
+        "answered": "Đã gửi phản hồi."
+    },
+    "none": {
+        "title": "Chưa có báo giá",
+        "create": "Tạo phiên bản đầu tiên để bắt đầu.",
+        "wait": "Báo giá sẽ hiện ở đây sau khi Researcher gửi."
+    },
+    "operations": {
+        "targets": "Chỉ tiêu",
+        "noFields": "Loại hình dự án này không có chỉ tiêu vận hành",
+        "missing": "Hãy điền các chỉ tiêu này ở tab Vận hành trước khi lưu: {{fields}}.",
+        "locked": "Phiên bản này đã duyệt nên Vận hành và Chi phí ước tính bị khoá. Muốn đổi, hãy tạo phiên bản mới.",
+        "none": "Chưa có dữ liệu vận hành",
+        "noneHint": "Field Manager là người điền phần này."
+    },
+    "type": {
+        "title": "Dự án này thuộc loại hình nào?",
+        "choose": "Loại hình quyết định báo giá có những trường nào. Sau này vẫn đổi được trong form.",
+        "wait": "Researcher cần chọn loại hình dự án trước."
+    }
+}

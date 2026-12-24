@@ -1,0 +1,156 @@
+{
+    "title": "Tài chính",
+    "description": "Số dư nhà cung cấp, chi tiêu và phân tích bài phỏng vấn, xuất giao dịch.",
+    "sections": "Các mục Tài chính",
+    "tabs": {
+        "overview": "Tổng quan",
+        "analysis": "Phân tích",
+        "vouchers": "Voucher GotIt",
+        "exports": "Xuất file"
+    },
+    "periods": {
+        "30": "30 ngày",
+        "90": "90 ngày",
+        "365": "12 tháng"
+    },
+    "periodLabel": "Khoảng thời gian",
+    "spendingOver": "Chi tiêu trong",
+    "runway": {
+        "none": "Không có quà nào được trả trong {{days}} ngày qua.",
+        "lessThanWeek": "Còn chưa tới một tuần theo mức chi {{days}} ngày qua. Dự kiến hết khoảng {{date}}.",
+        "moreThanYear": "Còn hơn một năm theo mức chi {{days}} ngày qua.",
+        "weeks_one": "Còn khoảng {{n}} tuần theo mức chi {{days}} ngày qua. Dự kiến hết khoảng {{date}}.",
+        "weeks_other": "Còn khoảng {{n}} tuần theo mức chi {{days}} ngày qua. Dự kiến hết khoảng {{date}}."
+    },
+    "balance": {
+        "low": "Số dư thấp",
+        "below": "Dưới {{amount}}",
+        "caption": "Số dư · đã chi {{spent}} / {{deposited}} đã nạp",
+        "share": "Tỷ lệ tiền nạp {{provider}} đã chi",
+        "addDeposit": "Nạp tiền",
+        "depositHistory": "Lịch sử nạp tiền"
+    },
+    "topProjects": {
+        "title": "Dự án chi nhiều nhất",
+        "description": "Theo giá trị quà, {{period}} qua. Chọn một dự án để phân tích.",
+        "empty": "Không có quà nào được trả trong khoảng này",
+        "aria": "{{code}} {{name}}: {{amount}}, {{gifts}} quà"
+    },
+    "giftsPaid": "Quà đã trả",
+    "project": "Dự án",
+    "allProjects": "Tất cả dự án",
+    "export": {
+        "title": "Xuất giao dịch",
+        "description": "File Excel để đối soát, theo ngày hoặc theo dự án.",
+        "byDate": "Theo ngày",
+        "dates": "Ngày",
+        "byProject": "Theo dự án",
+        "projects": "Dự án",
+        "chooseProjects": "Chọn dự án",
+        "button": "Xuất",
+        "failed": "Xuất file không thành công: {{error}}",
+        "cancelled": "Voucher bị GotIt huỷ",
+        "cancelledHint": "Gồm tất cả voucher bị huỷ, bất kể ngày tặng quà. Cùng cột với file theo ngày, nên dò được theo cột MÃ ĐƠN HÀNG.",
+        "cancelledButton": "Xuất voucher bị huỷ"
+    },
+    "deposit": {
+        "title": "Nạp tiền vào GotIt",
+        "description": "Ghi nhận số tiền đã chuyển vào tài khoản GotIt. Số dư cập nhật ngay.",
+        "submit": "Nạp tiền",
+        "amount": "Số tiền (VND)",
+        "notSaved": "Chưa lưu được khoản nạp. Kiểm tra số tiền rồi thử lại.",
+        "added": "Đã nạp {{amount}} vào tài khoản GotIt.",
+        "note": "Ghi chú (không bắt buộc)",
+        "noteHelp": "Ví dụ: mã chuyển khoản hoặc số hoá đơn",
+        "undo": "Hoàn tác",
+        "undoReason": "Hoàn tác ngay sau khi nạp",
+        "undone": "Đã hoàn tác lần nạp {{amount}}. Lần nạp vẫn nằm trong lịch sử với trạng thái đã huỷ."
+    },
+    "depositHistory": {
+        "title": "Lịch sử nạp tiền GotIt",
+        "subtitle": "Các lần nạp tiền vào tài khoản GotIt, mới nhất trước",
+        "time": "Thời gian",
+        "amount": "Số tiền",
+        "by": "Người nạp",
+        "note": "Ghi chú",
+        "notRecorded": "Không ghi nhận",
+        "notRecordedHint": "Được nạp trước khi hệ thống ghi nhận người nạp",
+        "empty": "Chưa có lần nạp tiền nào.",
+        "loadFailed": "Không tải được lịch sử nạp tiền.",
+        "voidedBy": "{{name}} huỷ lúc {{date}}: {{reason}}",
+        "unknownUser": "không rõ"
+    },
+    "depositVoid": {
+        "action": "Huỷ lần nạp",
+        "title": "Huỷ lần nạp này?",
+        "description": "{{amount}} được {{name}} nạp lúc {{date}}. Lần nạp bị huỷ vẫn nằm trong lịch sử, bị gạch ngang, và không còn được tính vào số dư. Muốn sửa số tiền, hãy huỷ rồi nạp lại số đúng.",
+        "reason": "Lý do",
+        "reasonHelp": "Ví dụ: nhập nhầm 50.000.000 thay vì 5.000.000",
+        "submit": "Huỷ lần nạp",
+        "voided": "Đã huỷ lần nạp {{amount}}.",
+        "alreadyVoided": "Lần nạp này đã được huỷ trước đó.",
+        "failed": "Chưa huỷ được lần nạp. Vui lòng thử lại."
+    },
+    "vouchers": {
+        "status": {
+            "success": "Đã gửi",
+            "cancelled": "Đã huỷ"
+        },
+        "search": "Tìm mã, số seri, SĐT hoặc dự án",
+        "selectPage": "Chọn các voucher ở trang này",
+        "selectRow": "Chọn {{code}}",
+        "serial": "Seri {{serial}}",
+        "actionsFor": "Thao tác cho {{code}}",
+        "columns": {
+            "voucher": "Mã đơn hàng",
+            "project": "Dự án",
+            "respondent": "Đáp viên",
+            "sent": "Ngày gửi",
+            "amount": "Mệnh giá",
+            "cancelled": "Ngày huỷ"
+        },
+        "markCancelled": "Đánh dấu đã huỷ",
+        "nothingChanged": "Các voucher này đã được huỷ trước đó.",
+        "none": "Chưa có voucher GotIt nào",
+        "noneCancelled": "Không có voucher bị huỷ",
+        "notFound": "Không tìm thấy voucher",
+        "loadFailed": "Không tải được danh sách voucher.",
+        "saveFailed": "Không lưu được thay đổi.",
+        "cancelDialog": {
+            "title": "Đánh dấu voucher bị GotIt huỷ",
+            "date": "Ngày huỷ",
+            "note": "Ghi chú (không bắt buộc)",
+            "description_one": "{{n}} voucher, tổng {{amount}}. Số tiền được cộng lại vào số dư GotIt trên hệ thống này. Thao tác chỉ ghi nhận, không gửi lệnh huỷ sang GotIt.",
+            "description_other": "{{n}} voucher, tổng {{amount}}. Số tiền được cộng lại vào số dư GotIt trên hệ thống này. Thao tác chỉ ghi nhận, không gửi lệnh huỷ sang GotIt."
+        },
+        "restore": {
+            "menu": "Hoàn tác huỷ",
+            "title": "Hoàn tác huỷ voucher",
+            "message": "Voucher {{code}} ({{amount}}) sẽ được tính là đã gửi trở lại và số tiền bị trừ khỏi số dư.",
+            "confirm": "Hoàn tác huỷ"
+        },
+        "paste": {
+            "button": "Tìm theo danh sách",
+            "title": "Tìm voucher theo danh sách",
+            "description": "Dán mã đơn hàng hoặc số seri GotIt gửi, mỗi mã một dòng. Voucher tìm thấy sẽ được chọn sẵn để bạn kiểm tra trước khi đánh dấu huỷ.",
+            "codes": "Danh sách mã",
+            "tooMany": "Mỗi lần tối đa {{max}} mã.",
+            "submit_one": "Tìm {{n}} mã",
+            "submit_other": "Tìm {{n}} mã",
+            "found_one": "Đã tìm thấy và chọn {{n}} voucher.",
+            "found_other": "Đã tìm thấy và chọn {{n}} voucher.",
+            "alreadyCancelled_one": "{{n}} voucher đã huỷ từ trước.",
+            "alreadyCancelled_other": "{{n}} voucher đã huỷ từ trước.",
+            "missing_one": "Không tìm thấy {{n}} mã: {{codes}}",
+            "missing_other": "Không tìm thấy {{n}} mã: {{codes}}"
+        },
+        "selected_one": "Đã chọn {{n}} voucher",
+        "selected_other": "Đã chọn {{n}} voucher",
+        "cancelled_one": "Đã đánh dấu huỷ {{n}} voucher.",
+        "cancelled_other": "Đã đánh dấu huỷ {{n}} voucher.",
+        "skipped_one": "{{n}} voucher đã huỷ từ trước.",
+        "skipped_other": "{{n}} voucher đã huỷ từ trước.",
+        "restored_one": "{{n}} voucher được tính là đã gửi trở lại.",
+        "restored_other": "{{n}} voucher được tính là đã gửi trở lại."
+    }
+}

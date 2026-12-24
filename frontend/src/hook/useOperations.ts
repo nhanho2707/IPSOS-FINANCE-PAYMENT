@@ -1,138 +1,59 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActionState } from "../components/Table/ReusableTable";
-import { OperationsData } from "../config/QuotationConfig";
-import { ApiConfig } from "../config/ApiConfig";
 import axios from "axios";
+import { ActionState } from "../components/Table/ReusableTable";
+import { FormValues, OperationsData } from "../config/QuotationConfig";
+import { ApiConfig } from "../config/ApiConfig";
+import i18n from "../i18n/i18n";
 
-export function useOperations(projectId: number) {
-    
-    const [ selectedOperations, setSelectedOperations ] = useState<OperationsData | null>(null);
-    
-    const [ actionState, setActionState ] = useState<ActionState>({
-        type: 'idle',
-        loading: false,
-        error: false,
-        message: ""
-    });
+const authHeaders = () => ({
+    "Content-Type": "application/json",
+    "Authorization": `Bearer ${localStorage.getItem("authToken")}`,
+});
 
-    const getOperations = useCallback(async (quotationId: number, options?: { silent?: boolean, keepSelectedId?: number }) => {
-        try
-        {
-            if(!projectId) return;
+const errorMessage = (error: unknown): string =>
+    (axios.isAxiosError(error) && (error.response?.data?.message || error.response?.data?.error)) || i18n.t("quotation.errors.operations");
 
-            setActionState((prev) => ({
-                ...prev,
-                type: 'fetch',
-                loading: true,
-                ...(options?.silent ? {} : { message: "", error: false })
-            }));
+const operationsUrl = (url: string, projectId: number, versionId: number) =>
+    url.replace("{projectId}", projectId.toString()).replace("{versionId}", versionId.toString());
 
-            const token = localStorage.getItem('authToken');
-                        
-            const url = `${ApiConfig.project.getOperations
-                            .replace("{projectId}", projectId.toString())
-                            .replace("{versionId}", quotationId.toString())}`;
+export function useOperations(projectId: number, versionId: number | undefined) {
+    const [ operations, setOperations ] = useState<OperationsData | null>(null);
+    const [ actionState, setActionState ] = useState<ActionState>({ type: "idle", loading: false, error: false, message: "" });
 
-            const response = await axios.get(url, {
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                }
+    useEffect(() => {
+        setOperations(null);
+        if (!projectId || !versionId) return;
+
+        let current = true;
+        setActionState({ type: "fetch", loading: true, error: false, message: "" });
+        axios.get<{ data: OperationsData | null }>(operationsUrl(ApiConfig.project.getOperations, projectId, versionId), { headers: authHeaders() })
+            .then((response) => {
+                if (!current) return;
+                setOperations(response.data.data);
+                setActionState({ type: "fetch", loading: false, error: false, message: "" });
+            })
+            .catch((error) => {
+                if (current) setActionState({ type: "fetch", loading: false, error: true, message: errorMessage(error) });
             });
-            
-            setSelectedOperations(response.data.data);
 
-            setActionState((prev) => ({
-                ...prev,
-                loading: false,
-                ...options?.silent ? {} : { message: response.data.message }
-            }));
-        } catch(error: any){
-            let message = 'Failed to get operations data.';
-            
-            if(axios.isAxiosError(error)){
-                message = error.response?.data.message || error.response?.data.error || error.message
-            } else {
-                message = error.response?.error
-            }
+        return () => { current = false; };
+    }, [projectId, versionId]);
 
-            if(error.response.status === 403){
-                setActionState((prev) => ({
-                    ...prev,
-                    loading: false,
-                    error: true,
-                    message: message
-                }));
-            } else {
-                setActionState((prev) => ({
-                    ...prev,
-                    loading: false,
-                    error: true,
-                    ...(options?.silent ? {} : {
-                        message: message
-                    })
-                }));
-            }
+    const saveOperations = useCallback(async (data: FormValues) => {
+        if (!versionId) return;
+        setActionState({ type: "update", loading: true, error: false, message: "" });
+        try {
+            const response = await axios.post<{ data: OperationsData }>(
+                operationsUrl(ApiConfig.project.addOperations, projectId, versionId), { data }, { headers: authHeaders() }
+            );
+            setOperations(response.data.data);
+            setActionState({ type: "update", loading: false, error: false, message: "" });
+        } catch (error) {
+            const message = errorMessage(error);
+            setActionState({ type: "update", loading: false, error: true, message });
+            throw new Error(message);
         }
-    }, [projectId]);
+    }, [projectId, versionId]);
 
-    const addOperations = useCallback(async (versionId: number, payload:any) => {
-        try
-        {
-            if(!projectId) return;
-
-            setActionState({
-                type: 'import',
-                loading: true,
-                error: false,
-                message: ""
-            });
-
-            const token = localStorage.getItem('authToken');
-                        
-            const url = `${ApiConfig.project.addOperations
-                                    .replace("{projectId}", projectId.toString())
-                                    .replace("{versionId}", versionId.toString())}`;
-
-            const response = await axios.post(url, {
-                data: payload
-            }, {
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                }
-            });
-
-            setActionState({
-                type: 'import',
-                loading: false,
-                error: false,
-                message: response.data.message
-            });
-
-            return setSelectedOperations(response.data.data);
-        } catch(error: any){
-            let message = 'Failed to get operations data.';
-            
-            if(axios.isAxiosError(error)){
-                message = error.response?.data.message || error.response?.data.error || error.message
-            } else {
-                message = error.response?.error
-            }
-
-            setActionState({
-                type: 'import',
-                loading: false,
-                error: true,
-                message: message
-            });
-        } 
-    }, [projectId]);
-    
-    return {
-        selectedOperations,
-        actionState,
-        getOperations,
-        addOperations
-    }
+    return { operations, actionState, saveOperations };
 }

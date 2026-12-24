@@ -20,9 +20,13 @@ export const ROLE_ACCESS: Record<string, readonly Role[]> = {
   projectClone: [ROLES.ADMIN, ROLES.RESEARCHER, ROLES.SCRIPTER],
   projectEditInfo: [ROLES.ADMIN, ROLES.SCRIPTER],
 
+  projectOverview: ALL_ROLES,
   projectQuotation: [ROLES.ADMIN, ROLES.RESEARCHER, ROLES.FIELD_MANAGER],
   quotationApprove: [ROLES.ADMIN, ROLES.RESEARCHER],
   quotationMutate: [ROLES.ADMIN, ROLES.RESEARCHER],
+  quotationReview: [ROLES.FIELD_MANAGER],
+  // May submit and delete a version someone else created.
+  quotationManageAll: [ROLES.ADMIN],
   projectAssignment: [ROLES.ADMIN, ROLES.RESEARCHER, ROLES.SCRIPTER, ROLES.FIELD_MANAGER],
   projectInterviewers: [ROLES.ADMIN, ROLES.FIELD_MANAGER, ROLES.FINANCE],
   projectGifts: [ROLES.ADMIN],

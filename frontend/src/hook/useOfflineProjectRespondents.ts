@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { OfflineGiftBulkSendResult, OfflineGiftSendResult, OfflineProjectRespondentData, OfflineProjectRespondentImportPayload } from "../config/OfflineProjectRespondentFieldsConfig";
+import { GiftForm, GiftStatus, GiftStatusCounts, OfflineGiftBulkSendResult, OfflineGiftSendResult, OfflineProjectRespondentData, OfflineProjectRespondentImportPayload, OfflineImportResult, VoucherQr } from "../config/OfflineProjectRespondentFieldsConfig";
 import { ApiConfig } from "../config/ApiConfig";
 import axios from "axios";
 import { getServiceCode } from "../utils/VinnetFunctions";
+import i18n from "../i18n/i18n";
+import { DEFAULT_ROWS_PER_PAGE } from "../config/ColumnConfig";
+import { formatMoney, formatNumber } from "../utils/format";
 
 interface ImportErrorDetail {
-    row: number,
+    // Null when a single respondent was refused.
+    row: number | null,
     type: string,
     respondent_id: string
 }
@@ -25,18 +29,36 @@ const formatRowList = (rows: number[]) => {
     return sorted.length > MAX_ERROR_ROWS_SHOWN ? `${shown}, …` : shown;
 };
 
+// A check added to the backend later is still shown, by its code.
+const importErrorReason = (type: string): string =>
+    i18n.t(`gifts.importErrors.${type}` as "gifts.importErrors.DUPLICATE", { defaultValue: type });
+
+// Why one respondent was refused, without the row numbers that only mean something for a file.
+const refusalReasons = (error: unknown): Error => {
+    const data: ImportErrorResponse | undefined = axios.isAxiosError(error) ? error.response?.data : undefined;
+    const errors = data?.errors;
+
+    if (!errors) return new Error(data?.message ?? i18n.t("gifts.form.notSaved"));
+
+    const types = Array.isArray(errors)
+        ? errors.map((item) => item.type)
+        : Object.keys(errors).map((key) => `${key.replace(/^project_respondents\.\d+\./, "").toUpperCase()}_INVALID`);
+
+    return new Error([...new Set(types)].map(importErrorReason).join("\n"));
+};
+
 const formatImportErrors = (data: ImportErrorResponse | undefined): string => {
     const errors = data?.errors;
 
     if (!errors) {
-        return data?.message ?? "Import failed.";
+        return data?.message ?? i18n.t("gifts.errors.importFailed");
     }
 
     const grouped: Record<string, number[]> = {};
 
     if (Array.isArray(errors)) {
         errors.forEach(e => {
-            (grouped[e.type] ??= []).push(e.row);
+            (grouped[e.type] ??= []).push(e.row ?? 0);
         });
     } else {
         Object.entries(errors).forEach(([key, messages]) => {
@@ -55,11 +77,12 @@ const formatImportErrors = (data: ImportErrorResponse | undefined): string => {
 
     const invalidRows = new Set(Object.values(grouped).flat()).size;
 
-    const lines = Object.entries(grouped).map(([type, rows]) =>
-        rows.length ? `❌ ${type}: ${rows.length} row(s) (${formatRowList(rows)})` : `❌ ${type}`
-    );
+    const lines = Object.entries(grouped).map(([type, rows]) => {
+        const reason = importErrorReason(type);
+        return rows.length ? i18n.t("gifts.importErrors.line", { reason, rows: formatRowList(rows) }) : reason;
+    });
 
-    return [`There are ${invalidRows} invalid rows.`, "", ...lines].join("\n");
+    return [i18n.t("gifts.importErrors.title", { count: invalidRows, n: formatNumber(invalidRows) }), "", ...lines].join("\n");
 };
 
 // 900: gift sent, 996: test environment (marked as received without calling the provider).
@@ -79,8 +102,10 @@ export function useOfflineProjectRespondents(projectId: number) {
     const [ message, setMessage ] = useState("");
 
     const [ page, setPage ] = useState(0);
-    const [ rowsPerPage, setRowsPerPage ] = useState(10);
+    const [ rowsPerPage, setRowsPerPage ] = useState(DEFAULT_ROWS_PER_PAGE);
     const [ searchTerm, setSearchTerm ] = useState("");
+    const [ statusFilter, setStatusFilter ] = useState<GiftStatus | "all">("all");
+    const [ statusCounts, setStatusCounts ] = useState<GiftStatusCounts | null>(null);
 
     const [ meta, setMeta ] = useState<any>(null);
     const [ total, setTotal ] = useState(0);
@@ -105,23 +130,25 @@ export function useOfflineProjectRespondents(projectId: number) {
                 params: {
                     page: page + 1,
                     perPage: rowsPerPage,
-                    searchTerm: searchTerm
+                    searchTerm: searchTerm,
+                    ...(statusFilter !== "all" && { status: statusFilter })
                 }
             });
 
             setOfflineProjectRespondents(response.data.data);
             setMeta(response.data.meta);
             setTotal(response.data.meta.total);
+            setStatusCounts(response.data.meta.status_counts ?? null);
 
         }catch(error: any){
             setError(true);
-            setMessage(error.message || 'Failed to fetch Transactions');
+            setMessage(error.message || i18n.t('gifts.errors.load'));
         }finally{
             setLoading(false);
         }
-    }, [projectId, page, rowsPerPage, searchTerm]);
+    }, [projectId, page, rowsPerPage, searchTerm, statusFilter]);
 
-    const importOfflineProjectRespondents = useCallback(async(payload: OfflineProjectRespondentImportPayload[]) => {
+    const importOfflineProjectRespondents = useCallback(async(payload: OfflineProjectRespondentImportPayload[]): Promise<OfflineImportResult> => {
         try
         {
             setLoading(true);
@@ -144,7 +171,20 @@ export function useOfflineProjectRespondents(projectId: number) {
 
             await fetchProjectRespondents(page, rowsPerPage, searchTerm);
 
-            setMessage(`Imported ${response.data.imported_count} respondents.`);
+            const result: OfflineImportResult = {
+                imported: response.data.imported_count ?? payload.length,
+                live: response.data.live_count ?? response.data.imported_count ?? payload.length,
+                test: response.data.test_count ?? 0,
+                totalAmount: response.data.total_amount ?? 0,
+                projectStatus: response.data.project_status ?? null,
+            };
+
+            // With test respondents the page shows a warning that explains them instead of this message.
+            if (result.test === 0) {
+                setMessage(i18n.t("gifts.importResult.done", { count: result.imported, n: formatNumber(result.imported), amount: formatMoney(result.totalAmount) }));
+            }
+
+            return result;
 
         } catch(error: any){
             setError(true);
@@ -199,7 +239,7 @@ export function useOfflineProjectRespondents(projectId: number) {
                     service_code: getServiceCode(data.phone_number),
                     phone_number: data.phone_number,
                     provider: data.channel,
-                    delivery_method: "sms",
+                    delivery_method: data.delivery_method ?? "sms",
                     mode: "offline"
                 }, {
                     headers: {
@@ -224,6 +264,41 @@ export function useOfflineProjectRespondents(projectId: number) {
             };
         }
     }, []);
+
+    // Both throw an Error with the message to show in the form.
+    const addRespondent = useCallback(async ({ gift_amount, ...gift }: GiftForm) => {
+        const url = ApiConfig.project.addOfflineProjectRespondents.replace("{projectId}", projectId.toString());
+
+        try {
+            await axios.post(url, { project_respondents: [{ ...gift, price_level: gift_amount }] }, { headers: { "Authorization": `Bearer ${localStorage.getItem("authToken")}` } });
+        } catch (error) {
+            throw refusalReasons(error);
+        }
+        await fetchProjectRespondents(page, rowsPerPage, searchTerm);
+    }, [projectId, fetchProjectRespondents, page, rowsPerPage, searchTerm]);
+
+    const updateRespondent = useCallback(async (respondentId: number, gift: GiftForm): Promise<OfflineProjectRespondentData> => {
+        const url = ApiConfig.project.updateOfflineProjectRespondent.replace("{projectId}", projectId.toString()).replace("{projectRespondentId}", respondentId.toString());
+
+        try {
+            const response = await axios.put<{ data: OfflineProjectRespondentData }>(url, gift, { headers: { "Authorization": `Bearer ${localStorage.getItem("authToken")}` } });
+            await fetchProjectRespondents(page, rowsPerPage, searchTerm);
+            return response.data.data;
+        } catch (error) {
+            throw refusalReasons(error);
+        }
+    }, [projectId, fetchProjectRespondents, page, rowsPerPage, searchTerm]);
+
+    const fetchVoucherQr = useCallback(async (respondentId: number): Promise<VoucherQr> => {
+        const url = ApiConfig.project.voucherQr.replace("{projectId}", projectId.toString()).replace("{projectRespondentId}", respondentId.toString());
+
+        try {
+            const response = await axios.get<{ data: VoucherQr }>(url, { headers: { "Authorization": `Bearer ${localStorage.getItem("authToken")}` } });
+            return response.data.data;
+        } catch (error) {
+            throw new Error((axios.isAxiosError(error) && error.response?.data?.message) || i18n.t("gifts.qr.loadFailed"));
+        }
+    }, [projectId]);
 
     const offlineTransactionSending = useCallback(async (project_id: number, data: OfflineProjectRespondentData) => {
         setLoading(false);
@@ -301,17 +376,13 @@ export function useOfflineProjectRespondents(projectId: number) {
 
         await fetchProjectRespondents(page, rowsPerPage, searchTerm);
 
-        const successCount = results.filter(r => r.success).length;
-
-        setError(successCount < results.length);
-        setMessage(`Gifts sent successfully to ${successCount}/${results.length} respondents.`);
-
+        // The caller reports the outcome (Gifts shows a result banner with every failure).
         return { results, stoppedOnFailures };
     }, [sendOfflineTransaction, fetchProjectRespondents, page, rowsPerPage, searchTerm]);
 
     useEffect(() => {
         fetchProjectRespondents(page, rowsPerPage, searchTerm);
-    }, [projectId, page, rowsPerPage, searchTerm])
+    }, [projectId, page, rowsPerPage, searchTerm, statusFilter])
 
     return {
         offineProjectRespondents,
@@ -323,12 +394,18 @@ export function useOfflineProjectRespondents(projectId: number) {
         fetchAllPendingProjectRespondents,
         importOfflineProjectRespondents,
         removeProjectRespondent,
+        addRespondent,
+        updateRespondent,
+        fetchVoucherQr,
         page,
         rowsPerPage,
         searchTerm,
         total,
         setSearchTerm,
         setPage,
-        setRowsPerPage
+        setRowsPerPage,
+        statusFilter,
+        setStatusFilter,
+        statusCounts
     };
 }

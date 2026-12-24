@@ -2,67 +2,34 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use App\Http\Controllers\Traits\ApiResponse;
-use App\Models\Quotation;
+use App\Http\Requests\SaveOperationsRequest;
 use App\Http\Resources\OperationsResource;
+use App\Services\QuotationWorkflow;
+use Illuminate\Http\JsonResponse;
 
 class OperationsController extends Controller
 {
     use ApiResponse;
 
-    public function getOperations($projectId, $quotationId) : JsonResponse
+    public function __construct(private readonly QuotationWorkflow $workflow)
     {
-        $quotation = Quotation::findOrFail($quotationId);
-
-        $operation = $quotation->operations;
-
-        if (!$operation) {
-            return $this->success(null, 'No operations found.');
-        }
-
-        return $this->success(new OperationsResource($operation), 'Successfully loaded operations.');
     }
 
-    public function store(Request $request, $projectId, $quotationId)
+    public function getOperations(int $projectId, int $versionId): JsonResponse
     {
-        try
-        {
-            $request->validate([
-                'data' => 'required|array',
-                'data.daily_interview_target' => 'required|int',
-                'data.target_for_interviewers' => 'required|int',
-                'data.interviewers_per_supervisor' => 'required|int'
-            ]);
+        $operations = $this->workflow->find($projectId, $versionId)->operations;
 
-            $logged_in_user = Auth::user()->id;
+        return $operations
+            ? $this->success(new OperationsResource($operations), 'Successfully loaded operations.')
+            : $this->success(null, 'No operations found.');
+    }
 
-            $quotation = Quotation::findOrFail($quotationId);
+    public function store(SaveOperationsRequest $request, int $projectId, int $versionId): JsonResponse
+    {
+        // The whole document is kept: the estimated cost travels in it next to the validated targets.
+        $quotation = $this->workflow->saveOperations($projectId, $versionId, $request->user(), $request->input('data'));
 
-            $operations = $quotation->operations;
-
-            if($operations){
-                $operations->update([
-                    'data' => $request->data
-                ]);
-
-                return $this->success(new OperationsResource($operations), 'Changes saved successfully.');
-            } else {
-                $operations = $quotation->operations()->create([
-                    'data' => $request->data,
-                    'status' => 'draft',
-                    'created_user_id' => $logged_in_user
-                ]);
-
-                return $this->success(new OperationsResource($operations), 'Settings saved successfully.');
-            }
-        } catch(\Exception $e){
-            Log::error($e->getMessage());
-            
-            return $this->error($e->getMessage(), $e->getMessage());
-        }
+        return $this->success(new OperationsResource($quotation->operations), 'Changes saved successfully.');
     }
 }

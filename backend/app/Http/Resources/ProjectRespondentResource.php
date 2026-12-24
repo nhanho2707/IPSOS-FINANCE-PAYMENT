@@ -4,30 +4,10 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use App\Models\Province;
-use App\Models\Employee;
-use App\Models\ProjectRespondentToken;
+use App\Models\ProjectRespondent;
 
 class ProjectRespondentResource extends JsonResource
 {
-    private function mapStatusToFrontEnd(string $status): string
-    {
-        return match($status){
-            'Đã nhận quà.' => 'success',
-            'Đang chờ xử lý kết quả khảo sát / đợi xác nhận điều kiện nhận quà.' => 'pending',
-            'Đáp viên từ chối nhận quà.' => 'refused',
-            default => 'failed',
-        };
-    }
-
-    private function getToken(string $id): string
-    {
-        $public = ProjectRespondentToken::where('project_respondent_id', $id)->value('token_public');
-        $batch_id = ProjectRespondentToken::where('project_respondent_id', $id)->value('batch_id');
-
-        return $public . '.' . $batch_id;
-    }
-
     /**
      * Transform the resource into an array.
      *
@@ -39,17 +19,29 @@ class ProjectRespondentResource extends JsonResource
             'id' => $this->id,
             'respondent_id' => $this->respondent_id,
             'shell_chainid' => $this->shell_chainid,
-            'province_name' => Province::where('id', $this->province_id)->pluck('name')[0],
-            'employee_id' => Employee::where('id', $this->employee_id)->pluck('employee_id')[0],
+            'province_name' => $this->province?->name,
+            'employee_id' => $this->employee?->employee_id,
+            'employee_name' => $this->employee
+                ? trim($this->employee->first_name . ' ' . $this->employee->last_name)
+                : null,
             'respondent_phone_number' => $this->respondent_phone_number,
             'phone_number' => $this->phone_number,
             'email' => $this->email,
             'status_label' => $this->status,
-            'status' => $this->mapStatusToFrontEnd($this->status),
-            'environment' => $this->environment,
-            'token' => $this->getToken($this->id),
+            'status' => ProjectRespondent::giftStatus($this->status),
+            'environment' => $this->currentEnvironment(),
+            'token' => $this->token?->token_public . '.' . $this->token?->batch_id,
             'channel' => $this->channel,
-            'price_level' =>$this->project->getPriceForProvince($this->province_id, $this->price_level)
+            'delivery_method' => $this->delivery_method,
+            'note' => $this->gift_note,
+            'created_by' => $this->creator?->name,
+            'created_at' => $this->created_at?->toIso8601String(),
+            'edited_by' => $this->editor?->name,
+            'edited_at' => $this->edited_at?->toIso8601String(),
+            'can_edit' => $this->isEditableGift(),
+            'can_show_qr' => $this->canShowVoucherQr(),
+            // A province without prices must not take the whole list down.
+            'price_level' => rescue(fn () => $this->giftAmount(), 0, false)
         ];
     }
 

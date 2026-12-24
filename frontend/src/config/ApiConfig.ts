@@ -1,11 +1,11 @@
-// const host = "https://dev.ippay.vn/"
-// const host = "https://dev.ippay.vn/"
+// const host = "https://dev.ippay.vn"
 const host = "http://localhost:8000"
 
 export const ApiConfig = {
   project: {
     viewProjects: `${host}/api/project-management/projects`,
     viewProject: `${host}/api/project-management/projects?platform=ifield&created_user_id=`,
+    showProject: `${host}/api/project-management/projects/{projectId}/show`,
     updateStatusOfProject: `${host}/api/project-management/projects/{projectId}/status`,
     updateDisabledProject: `${host}/api/project-management/projects/{projectId}/disabled`,
     updateProjectInfo: `${host}/api/project-management/projects/{projectId}/update-info`,
@@ -17,12 +17,16 @@ export const ApiConfig = {
     getTeams: `${host}/api/project-management/{department_id}/teams`,
     viewTransactions: `${host}/api/project-management/projects/{projectId}/transactions/show`,
     viewTransactionStatistics: `${host}/api/project-management/projects/{projectId}/transactions/statistics`,
+    viewStatisticsInterviews: `${host}/api/project-management/projects/{projectId}/transactions/statistics/interviews`,
+    exportStatisticsInterviews: `${host}/api/project-management/projects/{projectId}/transactions/statistics/interviews/export`,
     viewEmployees: `${host}/api/project-management/{projectId}/employees`,
     addEmployees: `${host}/api/project-management/projects/{projectId}/employees/store`,
     removeEmployee: `${host}/api/project-management/projects/{projectId}/employees/{employeeId}/destroy`,
     viewOfflineProjectRespondents: `${host}/api/project-management/projects/{projectId}/offline/respondents/show`,
     addOfflineProjectRespondents: `${host}/api/project-management/projects/{projectId}/offline/respondents/store`,
     removeProjectRespondent: `${host}/api/project-management/projects/{projectId}/offline/respondents/{projectRespondentId}/destroy`,
+    updateOfflineProjectRespondent: `${host}/api/project-management/projects/{projectId}/offline/respondents/{projectRespondentId}`,
+    voucherQr: `${host}/api/project-management/projects/{projectId}/offline/respondents/{projectRespondentId}/voucher-qr`,
     offlineTransactionSending: `${host}/api/project-management/projects/{projectId}/offline/respondents/{projectRespondentId}/transaction`,
     verifyTransactionToken: `${host}/api/project-management/project/verify_token`,
     
@@ -30,8 +34,8 @@ export const ApiConfig = {
 
     //Quotation API
     getQuotationSchema: `${host}/api/project-management/projects/{projectId}/quotation-template`,
-    viewQuotation: `${host}/api/project-management/projects/{projectId}/quotation/{versionId}/view`,
     viewQuotationVersions: `${host}/api/project-management/projects/{projectId}/quotation/versions`,
+    viewQuotationEvents: `${host}/api/project-management/projects/{projectId}/quotation/events`,
     addQuotation: `${host}/api/project-management/projects/{projectId}/quotation`,
     updateQuotation: `${host}/api/project-management/projects/{projectId}/quotation/{versionId}/update`,
     destroyQuotationVersion: `${host}/api/project-management/projects/{projectId}/quotation/{versionId}/destroy`,
@@ -76,6 +80,12 @@ export const ApiConfig = {
   gotit: {
     viewGotItAccount: `${host}/api/transaction-management/gotit/account/{accountType}/view`,
     depositedAccount: `${host}/api/transaction-management/gotit/account/store`,
+    depositHistory: `${host}/api/transaction-management/gotit/account/{accountType}/deposits`,
+    voidDeposit: `${host}/api/transaction-management/gotit/account/deposits/{depositId}/void`,
+    vouchers: `${host}/api/transaction-management/gotit/vouchers`,
+    lookupVouchers: `${host}/api/transaction-management/gotit/vouchers/lookup`,
+    cancelVouchers: `${host}/api/transaction-management/gotit/vouchers/cancel`,
+    restoreVouchers: `${host}/api/transaction-management/gotit/vouchers/restore`,
 
     performTransaction: `${host}/api/project-management/gotit/transaction`,
     rejectTransaction: `${host}/api/project-management/gotit/reject-transaction`,
@@ -83,6 +93,7 @@ export const ApiConfig = {
   },
 
   functions: {
+    exportCancelledVouchers: `${host}/api/transaction-management/cancelled-vouchers/export`,
     exportTransactions: `${host}/api/transaction-management/export`,
     exportTransactionsByProjecs: `${host}/api/transaction-management/projects/export`
   },
@@ -111,7 +122,9 @@ export const ApiConfig = {
     updateAccountStatus: `${host}/api/users/{userId}/status`,
     viewAccountAuditLogs: `${host}/api/users/{userId}/audit-logs`,
     viewNotifications: `${host}/api/notifications`,
-    countUnRead: `${host}/api/notifications/unread-count`
+    countUnRead: `${host}/api/notifications/unread-count`,
+    readNotification: `${host}/api/notifications/{id}/read`,
+    readAllNotifications: `${host}/api/notifications/read-all`
   },
   minicati: {
     showBatches: `${host}/api/project-management/projects/{projectId}/mini-cati/batches/show`,

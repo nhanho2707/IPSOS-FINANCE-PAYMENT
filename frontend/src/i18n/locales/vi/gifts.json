@@ -1,0 +1,178 @@
+{
+    "status": {
+        "pending": "Đang chờ",
+        "success": "Đã gửi",
+        "failed": "Thất bại",
+        "refused": "Từ chối nhận"
+    },
+    "all": "Tất cả",
+    "emptyTab": {
+        "pending": "Không có quà nào đang chờ gửi",
+        "success": "Chưa gửi quà nào",
+        "failed": "Không có quà gửi lỗi",
+        "refused": "Không có đáp viên từ chối nhận quà"
+    },
+    "bulkResult": {
+        "title_one": "Đã gửi {{sent}} / {{n}} quà",
+        "title_other": "Đã gửi {{sent}} / {{n}} quà",
+        "stopped_one": "Đã dừng gửi sau {{max}} lần lỗi liên tiếp, nên {{n}} đáp viên chưa được gửi. Hãy kiểm tra nguyên nhân (ví dụ số dư tài khoản) trước khi gửi lại.",
+        "stopped_other": "Đã dừng gửi sau {{max}} lần lỗi liên tiếp, nên {{n}} đáp viên chưa được gửi. Hãy kiểm tra nguyên nhân (ví dụ số dư tài khoản) trước khi gửi lại.",
+        "userStopped_one": "Bạn đã dừng; {{n}} đáp viên chưa được gửi.",
+        "userStopped_other": "Bạn đã dừng; {{n}} đáp viên chưa được gửi.",
+        "failedFallback": "Thất bại",
+        "more_one": "…và {{n}} lỗi khác",
+        "more_other": "…và {{n}} lỗi khác"
+    },
+    "test": {
+        "chip": "Test",
+        "hint": "Khi gửi, quà này được đánh dấu là đã nhận mà không trả qua Vinnet hay GotIt."
+    },
+    "importResult": {
+        "title_one": "Đã nhập {{n}} đáp viên: {{live}} thật, {{test}} test",
+        "title_other": "Đã nhập {{n}} đáp viên: {{live}} thật, {{test}} test",
+        "testNote": "Gửi quà cho đáp viên test chỉ đánh dấu là đã nhận, không trả tiền.",
+        "projectIs": "Dự án đang ở trạng thái <b>{{status}}</b>, nên mọi đáp viên đều tính là test cho đến khi dự án Đang triển khai.",
+        "rule": "Đáp viên là test khi dự án đang Sắp triển khai hoặc Tạm dừng, hoặc khi mã PVV (lúc Đang triển khai) hay mã địa điểm không bắt đầu bằng HN, SG, DN, CT hoặc MA. Điều này được kiểm tra lại mỗi lần gửi quà, nên đáp viên có mã hợp lệ sẽ được trả quà khi dự án Đang triển khai. Đáp viên được nhập kèm mệnh giá VND có thể để trống cả hai mã; khi đó chỉ xét trạng thái dự án.",
+        "done_one": "Đã nhập {{n}} đáp viên, tổng quà {{amount}}. Quà chỉ được gửi khi bạn chọn đáp viên và bấm gửi.",
+        "done_other": "Đã nhập {{n}} đáp viên, tổng quà {{amount}}. Quà chỉ được gửi khi bạn chọn đáp viên và bấm gửi."
+    },
+    "remove": {
+        "title": "Xoá đáp viên",
+        "confirm": "Xoá",
+        "message": "Xoá {{id}} khỏi dự án? Quà của đáp viên này chưa được gửi.",
+        "menu": "Xoá đáp viên",
+        "onlyPending": "Chỉ xoá được đáp viên đang chờ nhận quà"
+    },
+    "toast": {
+        "noPending": "Không có đáp viên nào đang chờ quà.",
+        "pendingLoadFailed": "Không tải được danh sách đáp viên đang chờ. Vui lòng thử lại.",
+        "unexpectedStop": "Việc gửi bị dừng do lỗi không mong muốn. Hãy kiểm tra danh sách trước khi thử lại.",
+        "missingColumns": "Nhập không thành công: file thiếu các cột {{columns}}.",
+        "noRows": "Nhập không thành công: file không có dòng đáp viên nào."
+    },
+    "send": {
+        "title": "Gửi quà",
+        "confirm_one": "Gửi {{n}} quà",
+        "confirm_other": "Gửi {{n}} quà",
+        "message_one": "Gửi quà tổng trị giá {{amount}} cho {{n}} đáp viên đã chọn? Mỗi quà được trừ vào tài khoản nhà cung cấp ngay khi gửi.",
+        "message_other": "Gửi quà tổng trị giá {{amount}} cho {{n}} đáp viên đã chọn? Mỗi quà được trừ vào tài khoản nhà cung cấp ngay khi gửi.",
+        "one": "Gửi quà",
+        "bulk": "Gửi quà",
+        "stop": "Dừng",
+        "stopping": "Đang dừng…"
+    },
+    "columns": {
+        "selectPage": "Chọn các đáp viên đang chờ ở trang này",
+        "selectRow": "Chọn {{id}}",
+        "respondent": "Đáp viên",
+        "giftPhone": "SĐT nhận quà: {{phone}}",
+        "surveyPhone": "SĐT khảo sát: {{phone}}",
+        "email": "Email: {{email}}",
+        "interviewer": "Phỏng vấn viên",
+        "channel": "Kênh",
+        "amount": "Giá trị",
+        "status": "Trạng thái",
+        "actionsFor": "Thao tác cho {{id}}",
+        "addedBy": "Người thêm",
+        "added": "{{name}} thêm lúc {{time}}",
+        "edited": "{{name}} sửa lúc {{time}}"
+    },
+    "banner": {
+        "failed_one": "{{n}} quà gửi lỗi. Lý do ghi dưới từng quà.",
+        "failed_other": "{{n}} quà gửi lỗi. Lý do ghi dưới từng quà.",
+        "failedSearch_one": "{{n}} quà gửi lỗi trong kết quả tìm kiếm này. Lý do ghi dưới từng quà.",
+        "failedSearch_other": "{{n}} quà gửi lỗi trong kết quả tìm kiếm này. Lý do ghi dưới từng quà.",
+        "showFailed": "Xem quà lỗi"
+    },
+    "bulk": {
+        "selected_one": "Đã chọn {{n}} đáp viên",
+        "selected_other": "Đã chọn {{n}} đáp viên",
+        "total": "Tổng {{amount}}",
+        "selectAllPending": "Chọn tất cả đang chờ",
+        "progress_one": "Đang gửi {{done}} / {{n}} quà — {{sent}} thành công, {{failed}} lỗi. Đừng đóng trang này.",
+        "progress_other": "Đang gửi {{done}} / {{n}} quà — {{sent}} thành công, {{failed}} lỗi. Đừng đóng trang này."
+    },
+    "import": "Nhập đáp viên",
+    "searchPlaceholder": "Tìm số điện thoại",
+    "empty": {
+        "notFound": "Không tìm thấy đáp viên",
+        "nothingMatches": "Không có kết quả cho “{{term}}”.",
+        "nothingMatchesIn": "Không có kết quả cho “{{term}}” trong nhóm quà {{status}}.",
+        "noneTitle": "Chưa có đáp viên",
+        "noneDescription": "Nhập file có các cột PhoneNumber, Amount, Channel và DeliveryMethod để bắt đầu gửi quà."
+    },
+    "errors": {
+        "importFailed": "Nhập không thành công.",
+        "load": "Không tải được danh sách đáp viên"
+    },
+    "delivery": {
+        "sms": "qua SMS",
+        "qr": "qua mã QR",
+        "email": "qua email"
+    },
+    "qr": {
+        "show": "Mã QR",
+        "title": "Mã QR của voucher",
+        "alt": "Mã QR của link voucher",
+        "expires": "Hạn dùng đến {{date}}",
+        "note": "Ai quét mã này cũng dùng được voucher. Chỉ đưa cho đúng đáp viên được tặng.",
+        "copy": "Sao chép link",
+        "copied": "Đã sao chép link voucher.",
+        "copyFailed": "Không sao chép được link.",
+        "download": "Tải về",
+        "loadFailed": "Không tải được voucher."
+    },
+    "sample": {
+        "button": "File mẫu",
+        "phone": "Bắt buộc. Số điện thoại nhận quà, ví dụ 0903412887. Nếu Excel làm mất số 0 ở đầu, hệ thống tự thêm lại.",
+        "amount": "Bắt buộc. Mệnh giá quà, đơn vị VND, là bội số của 10.000 và tối đa 5.000.000, ví dụ 100000.",
+        "channel": "Bắt buộc. gotit hoặc vinnet.",
+        "delivery": "sms, qr hoặc email; để trống là sms. qr chỉ dùng được với gotit.",
+        "email": "Chỉ cần khi gửi qua email.",
+        "optional": "Các cột không bắt buộc: InstanceID, Shell_ChainID, SamplePoint, Province, InterviewerID, RespondentPhoneNumber, Note. ID để trống sẽ được đánh số tự động."
+    },
+    "importErrors": {
+        "title_one": "Chưa nhập dòng nào: có {{n}} dòng cần sửa.",
+        "title_other": "Chưa nhập dòng nào: có {{n}} dòng cần sửa.",
+        "line": "• {{reason}}: dòng {{rows}}",
+        "DUPLICATE_IN_FILE": "InstanceID bị trùng trong file",
+        "DUPLICATE": "Đáp viên đã được nhập trước đó",
+        "DUPLICATE_PHONE_NUMBER_IN_FILE": "Số điện thoại bị trùng trong file",
+        "DUPLICATE_PHONE_NUMBER": "Số điện thoại đã có trong dự án này",
+        "PROVINCE_NOT_FOUND": "Không tìm thấy tỉnh",
+        "EMPLOYEE_NOT_FOUND": "Không tìm thấy phỏng vấn viên",
+        "PRICE_LEVEL_NEEDS_FIELD_CODES": "Mức giá (main, booster…) cần có Province, InterviewerID và SamplePoint; hoặc nhập mệnh giá bằng VND",
+        "QR_NEEDS_GOTIT": "Mã QR chỉ dùng được với gotit",
+        "EMAIL_REQUIRED": "Gửi qua email cần có địa chỉ email",
+        "EMAIL_NOT_CONFIGURED": "Máy chủ chưa được cấu hình gửi email",
+        "PHONE_NUMBER_INVALID": "Số điện thoại không hợp lệ",
+        "GIFT_AMOUNT_INVALID": "Mệnh giá phải là bội số của 10.000 VND, tối đa 5.000.000",
+        "PRICE_LEVEL_INVALID": "Mệnh giá không phải là số tiền VND",
+        "CHANNEL_INVALID": "Channel phải là gotit hoặc vinnet",
+        "DELIVERY_METHOD_INVALID": "DeliveryMethod phải là sms, qr hoặc email",
+        "EMAIL_INVALID": "Địa chỉ email không hợp lệ"
+    },
+    "form": {
+        "add": "Thêm đáp viên",
+        "addAnother": "Thêm và nhập tiếp",
+        "addTitle": "Thêm đáp viên",
+        "addDescription": "Quà nằm trong danh sách chờ cho đến khi bạn bấm gửi. Danh sách dài thì nên nhập bằng file.",
+        "edit": "Sửa quà",
+        "editTitle": "Sửa quà của {{id}}",
+        "editDescription": "Chỉ sửa được quà chưa gửi. Hệ thống ghi lại tên người sửa.",
+        "phone": "Số điện thoại",
+        "amount": "Mệnh giá (VND)",
+        "delivery": "Cách gửi",
+        "email": "Email",
+        "note": "Ghi chú (không bắt buộc)",
+        "notePlaceholder": "Lý do thêm đáp viên này",
+        "methods": {
+            "sms": "SMS",
+            "qr": "Mã QR",
+            "email": "Email"
+        },
+        "added": "Đã thêm {{phone}}, {{amount}}. Chưa gửi quà.",
+        "saved": "Đã lưu {{phone}}, {{amount}}.",
+        "notSaved": "Không lưu được đáp viên."
+    }
+}

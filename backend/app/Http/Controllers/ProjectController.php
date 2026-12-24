@@ -16,6 +16,7 @@ use App\Http\Resources\ProjectResource;
 use App\Http\Resources\EmployeeResource;
 use App\Models\User;
 use App\Models\Project;
+use App\Models\Quotation;
 use App\Models\ProjectType;
 use App\Models\Team;
 use App\Models\Province;
@@ -24,6 +25,7 @@ use App\Models\Employee;
 use App\Models\ProjectEmployee;
 use App\Models\ProjectRespondent;
 use App\Models\ProjectProvince;
+use App\Http\Requests\ProjectIndexRequest;
 use App\Http\Requests\StoreProjectVinnetTokenRequest;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\CloneProjectRequest;
@@ -88,7 +90,7 @@ class ProjectController extends Controller
         
     }
 
-    public function index(Request $request): JsonResponse
+    public function index(ProjectIndexRequest $request): JsonResponse
     {
         try{
             //Retrieve a value from the headers
@@ -147,10 +149,6 @@ class ProjectController extends Controller
                 return $query->whereHas('projectDetails', function(Builder $query) use ($platform){
                     $query->where('platform', $platform);
                 });
-            })->when($status, function($query, $status){
-                return $query->whereHas('projectDetails', function(Builder $query) use ($status){
-                    $query->where('platform', $status);
-                });
             });
 
             if($search){
@@ -172,6 +170,13 @@ class ProjectController extends Controller
                         ]);
                     });
                 });
+            }
+
+            // Counted before the status filter so every tab shows its own total for the current search and dates.
+            $statusCounts = Project::statusCounts($query);
+
+            if($status){
+                $query->withStatus($status);
             }
 
             $query->orderByRaw("
@@ -206,6 +211,7 @@ class ProjectController extends Controller
                     'per_page' => $projects->perPage(),
                     'total' => $projects->total(),
                     'last_page' => $projects->lastPage(),
+                    'status_counts' => $statusCounts,
                 ] 
             ], Response::HTTP_OK)
             ->header('Content-Type', 'application/json');
@@ -278,19 +284,14 @@ class ProjectController extends Controller
                                                     ];
                                                 });
 
-                $project->quotations()->create([
-                    'data' => [
-                        'internal_code' => $internalCode,
-                        'project_name' => $validatedRequest['project_name'],
-                        'project_types' => $projectTypeItems,
-                        'platform' => strtolower($validatedRequest['platform']),
-                        'planned_field_start' => $validatedRequest['planned_field_start'],
-                        'planned_field_end' => $validatedRequest['planned_field_end']
-                    ],
-                    'version' => 1,
-                    'status' => 'draft',
-                    'created_user_id' => $user->id
-                ]);
+                Quotation::startVersion($project, [
+                    'internal_code' => $internalCode,
+                    'project_name' => $validatedRequest['project_name'],
+                    'project_types' => $projectTypeItems->all(),
+                    'platform' => strtolower($validatedRequest['platform']),
+                    'planned_field_start' => $validatedRequest['planned_field_start'],
+                    'planned_field_end' => $validatedRequest['planned_field_end']
+                ], $user->id);
                 
                 DB::commit();
                 
@@ -956,6 +957,9 @@ class ProjectController extends Controller
 
             $validated = $request->validated();
             $projectProvince = $this->saveProjectPrice($projectId, $validated);
+
+            // Prices decide what respondents are paid, so it must be possible to see who set them.
+            Log::info('Project price saved', ['project_id' => (int) $projectId, 'user_id' => $request->user()?->id] + $validated);
 
             return response()->json([
                 'status_code' => Response::HTTP_OK,

@@ -2,12 +2,14 @@ import React from "react";
 import Login from "./pages/Auth/Login";
 
 import {
-  BrowserRouter as Router,
+  createBrowserRouter,
+  RouterProvider,
   Routes,
   Route,
   Navigate,
 } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
+import { NotificationProvider } from "./contexts/NotificationContext";
 
 import axios from "axios";
 import DefaultLayout from "./Layouts/DefaultLayout";
@@ -18,6 +20,7 @@ import Page200 from "./pages/Page200/Page200";
 import ProjectLayout from "./Layouts/ProjectLayout";
 import Projects from "./pages/Project/Projects";
 import Quotation from "./pages/Project/Quotation/Quotation";
+import ProjectOverview from "./pages/Project/Overview";
 import ParttimeEmployees from "./pages/Project/ParttimeEmployees/ParttimeEmployees";
 import MiniCATI from "./pages/MiniCATI/MiniCATI";
 import CustomVoucher from "./pages/CustomVoucher/CustomVoucher";
@@ -52,10 +55,10 @@ const csrfToken = document
 // Set the CSRF token as a default header for Axios
 axios.defaults.headers.common["X-CSRF-TOKEN"] = csrfToken;
 
-const App: React.FC = () => {
+const AppRoutes: React.FC = () => {
   return (
-      <Router>
         <AuthProvider>
+        <NotificationProvider>
           <Routes>
             {/* ================= PUBLIC ROUTES ================= */}
             <Route path="/" element={<Login />} />
@@ -107,6 +110,10 @@ const App: React.FC = () => {
               }
             >
               <Route
+                path="overview"
+                element={<RoleGate allowedRoles={getProjectPageRoles("overview")}><ProjectOverview /></RoleGate>}
+              />
+              <Route
                 path="quotation"
                 element={<RoleGate allowedRoles={getProjectPageRoles("quotation")}><Quotation /></RoleGate>}
               />
@@ -153,15 +160,20 @@ const App: React.FC = () => {
                   to="/error"
                   state={{
                     errorCode: 4,
-                    errorMessage: "Sorry, the page you are looking for does not exist. Please contact the Admistrator for asistance."
+                    errorMessage: "Sorry, the page you are looking for does not exist. Please contact the Administrator for assistance."
                   }}
                   replace
                 />
               } /> 
           </Routes>
+        </NotificationProvider>
         </AuthProvider>
-      </Router>
   );
 };
+
+// A data router, because only that one can hold a page with unsaved changes back (useUnsavedChanges).
+const router = createBrowserRouter([{ path: "*", element: <AppRoutes /> }]);
+
+const App: React.FC = () => <RouterProvider router={router} />;
 
 export default App;

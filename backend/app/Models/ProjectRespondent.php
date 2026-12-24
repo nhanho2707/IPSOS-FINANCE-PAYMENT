@@ -47,6 +47,8 @@ class ProjectRespondent extends Model
     const ERROR_EMAIL_NOT_CONFIGURED =                    'Hệ thống chưa cấu hình gửi email nên chưa mua quà. Vui lòng liên hệ Admin.';
     const ERROR_EMAIL_SEND_FAILED =                       'Đã mua quà nhưng gửi email không thành công.';
 
+    const ERROR_VOUCHER_CANCELLED =                       'Voucher GotIt của đáp viên này đã bị huỷ. Vui lòng liên hệ Admin.';
+
     // The survey scripts read 501–503 as "gift already recorded" and let the interviewer finish,
     // so a second request after a gift went out through the other provider answers in that range.
     const CODE_GIFT_ALREADY_DELIVERED = 502;

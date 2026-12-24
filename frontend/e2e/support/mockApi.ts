@@ -4,6 +4,7 @@ import quotationSchema from "../fixtures/quotation_schema.json";
 import operationsSchema from "../fixtures/operations_schema.json";
 import { statisticsInterviews, statisticsSummary } from "./mockStatistics";
 import { quotationEvents, versions } from "./mockQuotation";
+import { gotitVouchers, voucherPage } from "./mockVouchers";
 import { notificationPage, notifications } from "./mockNotifications";
 
 type Json = Record<string, unknown>;
@@ -200,6 +201,7 @@ export function respond(url: string): unknown {
     if (path.endsWith("/vinnet/merchantinfo")) return { status_code: 200, data: JSON.stringify({ deposited: 500000000, spent: 412350000, balance: 87650000 }) };
     if (/gotit\/account\/.+\/view$/.test(path)) return { deposited: 300000000, balance: 64200000, spent: 235800000 };
     if (path.endsWith("/gotit/account/store")) return { deposited: 350000000, balance: 114200000, spent: 235800000, deposit: newDeposit };
+    if (path.endsWith("/gotit/vouchers")) return voucherPage(gotitVouchers, query.get("status") ?? "success");
     const voided = path.match(/gotit\/account\/deposits\/(\d+)\/void$/);
     if (voided) {
         const deposit = [newDeposit, ...gotitDeposits].find((row) => row.id === Number(voided[1])) ?? newDeposit;

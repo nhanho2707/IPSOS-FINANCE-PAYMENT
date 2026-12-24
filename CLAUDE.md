@@ -140,7 +140,7 @@ const [actionState, setActionState] = useState<ActionState>({
 - Server state uses plain Axios inside hooks (not React Query), following the existing `ActionState` pattern.
 
 ### Testing
-- `frontend/e2e/*.spec.ts` (`app.spec.ts`, plus `quotation.spec.ts`, `notifications.spec.ts` and `gifts.spec.ts`) drive the real UI against `e2e/support/mockApi.ts` with a fixed clock. A test fails on any console error, so React/MUI warnings about props, keys or nesting count as failures.
+- `frontend/e2e/*.spec.ts` (`app.spec.ts`, plus `quotation.spec.ts`, `notifications.spec.ts`, `gifts.spec.ts` and `vouchers.spec.ts`) drive the real UI against `e2e/support/mockApi.ts` with a fixed clock. A test fails on any console error, so React/MUI warnings about props, keys or nesting count as failures.
 - When a page calls a new endpoint, add its response to `mockApi.ts`. When you add a page or change a flow, extend the matching spec and `capture()` the screen.
 - CI (`.github/workflows/frontend.yml`) runs lint, build and e2e on every PR that touches `frontend/`; these must pass. It also screenshots the base branch and the PR and compares them; changes show up as a warning, with before/after images in the `visual-diff` artifact.
 
@@ -211,7 +211,7 @@ const [actionState, setActionState] = useState<ActionState>({
 
 ### Excel exports
 - Backend exports go through `XlsxStreamWriter`. A column headed `Symphony` is always written as text (`TEXT_HEADINGS`), so new exports get it by using that heading; add other codes there.
-- Finance reports also list vouchers GotIt cancelled (`ProjectGotItVoucherTransaction::CANCELLED_PATTERN`; the status is typed by hand). The export by date has one row per transaction, in the period the gift was bought, whatever happened to it later; `CancelledVouchersExport` lists all cancelled vouchers with the same columns, without a period.
+- Finance reports also list vouchers GotIt cancelled (`ProjectGotItVoucherTransaction::CANCELLED_PATTERN`; old ones were typed by hand). The export by date has one row per transaction, in the period the gift was bought, whatever happened to it later; `CancelledVouchersExport` lists all cancelled vouchers with the same columns, without a period.
 
 ### Respondent-facing endpoints
 - The gift routes (`/project-management/vinnet/*`, `/gotit/*`, `/project/*`) have no login; the respondent token is the credential. Looking a gift up again (`check-transaction`) needs the token of the respondent who owns that transaction (`ProjectRespondentTokenService::respondentForTransactionLookup`).
@@ -226,6 +226,7 @@ const [actionState, setActionState] = useState<ActionState>({
 ### GotIt (e-voucher)
 - Account balance tracked via deposit records in `AccountDeposit`. Each deposit keeps who added it (`created_user_id`) and an optional note; the GotIt card on the Finance page lists them under Deposit history.
 - Deposits are never deleted or entered as negative amounts. A mistaken one is voided (`voided_at`, `voided_by`, `void_reason`; `POST gotit/account/deposits/{id}/void`, reason required): it stays in the history struck through and `AccountDeposit::notVoided()` leaves it out of the balance. The confirmation after adding a deposit offers Undo, which voids it the same way.
+- Vouchers GotIt cancelled are marked on the GotIt vouchers tab of Finance (`GotItVoucherCancellation`, Admin and Finance): the status becomes `Voucher được cancelled by GotIt ngày dd/mm/yyyy`, with `cancelled_on`, `cancelled_by` and `cancel_note`. It only records, nothing is sent to GotIt; the amount returns to the balance and the respondent cannot get the old voucher again (`status_code` 907).
 - `useToast().showToast(message, severity, { label, onClick })` adds an action button to a toast (kept on screen for 10 seconds).
 - Each transaction debits the balance; check balance before sending.
 

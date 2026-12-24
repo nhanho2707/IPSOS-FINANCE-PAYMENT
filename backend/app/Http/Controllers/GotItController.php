@@ -223,6 +223,15 @@ class GotItController extends Controller
             ], 409);
         }
 
+        // GotIt still answers with the old voucher, which would be handed out again and marked as successful.
+        if($projectRespondent->gotitVoucherTransactions()->cancelled()->exists() && $deliveredChannel === null){
+            return response()->json([
+                'status_code' => 907,
+                'message' => ProjectRespondent::ERROR_VOUCHER_CANCELLED,
+                'error' => ProjectRespondent::ERROR_VOUCHER_CANCELLED
+            ], 409);
+        }
+
         if($deliveryMethod === 'sms'){
             try
             {

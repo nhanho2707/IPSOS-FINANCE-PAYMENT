@@ -5,6 +5,7 @@
     "tabs": {
         "overview": "Overview",
         "analysis": "Analysis",
+        "vouchers": "GotIt vouchers",
         "exports": "Exports"
     },
     "periods": {
@@ -89,5 +90,67 @@
         "voided": "Deposit of {{amount}} voided.",
         "alreadyVoided": "This deposit was already voided.",
         "failed": "The deposit was not voided. Try again."
+    },
+    "vouchers": {
+        "status": {
+            "success": "Sent",
+            "cancelled": "Cancelled"
+        },
+        "search": "Search code, serial, phone or project",
+        "selectPage": "Select the vouchers on this page",
+        "selectRow": "Select {{code}}",
+        "serial": "Serial {{serial}}",
+        "actionsFor": "Actions for {{code}}",
+        "columns": {
+            "voucher": "Order code",
+            "project": "Project",
+            "respondent": "Respondent",
+            "sent": "Sent",
+            "amount": "Value",
+            "cancelled": "Cancelled on"
+        },
+        "selected_one": "{{n}} voucher selected",
+        "selected_other": "{{n}} vouchers selected",
+        "markCancelled": "Mark as cancelled",
+        "cancelled_one": "{{n}} voucher marked as cancelled.",
+        "cancelled_other": "{{n}} vouchers marked as cancelled.",
+        "skipped_one": "{{n}} was already cancelled.",
+        "skipped_other": "{{n}} were already cancelled.",
+        "nothingChanged": "These vouchers were already cancelled.",
+        "restored_one": "{{n}} voucher counts as sent again.",
+        "restored_other": "{{n}} vouchers count as sent again.",
+        "none": "No GotIt vouchers yet",
+        "noneCancelled": "No cancelled vouchers",
+        "notFound": "No vouchers found",
+        "loadFailed": "Could not load the vouchers.",
+        "saveFailed": "Could not save the change.",
+        "cancelDialog": {
+            "title": "Mark as cancelled by GotIt",
+            "description_one": "{{n}} voucher worth {{amount}}. The amount goes back to the GotIt balance here. This only records the cancellation, nothing is sent to GotIt.",
+            "description_other": "{{n}} vouchers worth {{amount}}. The amount goes back to the GotIt balance here. This only records the cancellation, nothing is sent to GotIt.",
+            "date": "Cancelled on",
+            "note": "Note (optional)"
+        },
+        "restore": {
+            "menu": "Undo cancellation",
+            "title": "Undo cancellation",
+            "message": "Voucher {{code}} ({{amount}}) counts as sent again, and its amount is taken from the balance.",
+            "confirm": "Undo cancellation"
+        },
+        "paste": {
+            "button": "Find by list",
+            "title": "Find vouchers by list",
+            "description": "Paste the order codes or serial numbers from GotIt, one per line. The vouchers found are selected, so you can check them before marking them as cancelled.",
+            "codes": "Codes",
+            "submit_one": "Find {{n}} code",
+            "submit_other": "Find {{n}} codes",
+            "tooMany": "At most {{max}} codes at a time.",
+            "found_one": "{{n}} voucher found and selected.",
+            "found_other": "{{n}} vouchers found and selected.",
+            "alreadyCancelled_one": "{{n}} was already cancelled.",
+            "alreadyCancelled_other": "{{n}} were already cancelled.",
+            "missing_one": "{{n}} code not found: {{codes}}",
+            "missing_other": "{{n}} codes not found: {{codes}}"
+        }
     }
 }

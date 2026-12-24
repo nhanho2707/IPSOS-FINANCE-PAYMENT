@@ -170,6 +170,19 @@ class GiftFlowSafetyTest extends TestCase
         $this->assertSame(0, DB::table('project_gotit_voucher_transactions')->count());
     }
 
+    public function test_a_cancelled_voucher_is_not_handed_out_again(): void
+    {
+        DB::table('project_gotit_voucher_transactions')->insert([
+            'project_respondent_id' => 1, 'transaction_ref_id' => 'IPSOS_ref-1', 'voucher_status' => 'Voucher được cancelled by GotIt ngày 24/12/2026',
+        ]);
+
+        $this->postJson('/api/project-management/gotit/transaction', $this->giftRequest('gotit', 'voucher', 'S0004', 'qr'))
+            ->assertStatus(409)
+            ->assertJson(['status_code' => 907, 'message' => ProjectRespondent::ERROR_VOUCHER_CANCELLED]);
+
+        $this->assertStringContainsString('cancelled', DB::table('project_gotit_voucher_transactions')->value('voucher_status'));
+    }
+
     public function test_a_refusal_after_the_gift_was_delivered_is_not_recorded(): void
     {
         $this->giftAlreadySentThrough('gotit');

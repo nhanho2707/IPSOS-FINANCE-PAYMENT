@@ -36,6 +36,7 @@ import { useGotItDeposits } from "../../hook/useGotItDeposits";
 import Block from "@mui/icons-material/Block";
 import CellStack from "../../components/Table/CellStack";
 import RowActions from "../../components/Table/RowActions";
+import GotItVouchers from "./GotItVouchers";
 
 interface ProviderAccount {
     deposited: number;
@@ -43,9 +44,9 @@ interface ProviderAccount {
     balance: number;
 }
 
-type FinanceTab = "overview" | "analysis" | "exports";
+type FinanceTab = "overview" | "analysis" | "vouchers" | "exports";
 
-const TABS: FinanceTab[] = ["overview", "analysis", "exports"];
+const TABS: FinanceTab[] = ["overview", "analysis", "vouchers", "exports"];
 
 const OVERVIEW_PERIODS = [30, 90, 365] as const;
 type OverviewPeriod = (typeof OVERVIEW_PERIODS)[number];
@@ -166,7 +167,7 @@ const TopProjects: React.FC<{ projects: ProjectStatistics[]; period: string; onS
 
 const Transactions = () => {
     const { loading: vinnetLoading, vinnetAccount } = useVinnetAccount();
-    const { gotitAccount, addDeposit, voidDeposit, loading: gotitLoading } = useGotItAccount('gotit');
+    const { gotitAccount, addDeposit, voidDeposit, getAccount: refreshGotItAccount, loading: gotitLoading } = useGotItAccount('gotit');
     const [ searchParams, setSearchParams ] = useSearchParams();
     const tabParam = searchParams.get("tab");
     const tab: FinanceTab = TABS.find((item) => item === tabParam) ?? "overview";
@@ -582,6 +583,8 @@ const Transactions = () => {
                     }
                 />
             )}
+
+            {tab === "vouchers" && <GotItVouchers onBalanceChange={refreshGotItAccount} />}
 
             {tab === "exports" && (
                 <Box>

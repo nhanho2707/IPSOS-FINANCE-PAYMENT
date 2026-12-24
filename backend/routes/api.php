@@ -14,6 +14,7 @@ use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\TechcombankPanelController;
 use App\Http\Controllers\TechcombankSurveysController;
 use App\Http\Controllers\GotItController;
+use App\Http\Controllers\GotItVoucherController;
 use App\Http\Controllers\QrCodeController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\ProjectRespondentController;
@@ -176,6 +177,10 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/gotit/account/{accountType}/view', [AccountDepositController::class, 'getGotItAccount']);
             Route::get('/gotit/account/{accountType}/deposits', [AccountDepositController::class, 'deposits']);
             Route::post('/gotit/account/deposits/{depositId}/void', [AccountDepositController::class, 'void']);
+            Route::get('/gotit/vouchers', [GotItVoucherController::class, 'index']);
+            Route::post('/gotit/vouchers/lookup', [GotItVoucherController::class, 'lookup']);
+            Route::post('/gotit/vouchers/cancel', [GotItVoucherController::class, 'cancel']);
+            Route::post('/gotit/vouchers/restore', [GotItVoucherController::class, 'restore']);
             Route::get('/export', [ExportController::class, 'exportTransaction']);
             Route::get('/cancelled-vouchers/export', [ExportController::class, 'exportCancelledVouchers']);
             Route::get('/projects/export', [ExportController::class, 'exportTransactionByProjects']);

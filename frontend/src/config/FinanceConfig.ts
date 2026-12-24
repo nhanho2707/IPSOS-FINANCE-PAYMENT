@@ -23,3 +23,28 @@ export type DepositVoidResult = "voided" | "alreadyVoided" | "failed";
 
 // The runway estimate on the provider cards uses the spending of this many recent days.
 export const RECENT_SPEND_DAYS = 30;
+
+export type VoucherStatus = "success" | "cancelled";
+
+export interface GotItVoucher {
+    id: number;
+    transaction_id: string;
+    serial: string | null;
+    amount: number;
+    status: VoucherStatus;
+    status_text: string;
+    cancelled_on: string | null;
+    cancelled_by: string | null;
+    cancel_note: string | null;
+    respondent_id: string | null;
+    phone_number: string;
+    project_code: string | null;
+    project_name: string | null;
+    created_at: string | null;
+}
+
+// The vouchers that changed; the others already had that status.
+export interface VoucherChange {
+    changed: number[];
+    skipped: number;
+}

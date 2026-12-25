@@ -1,0 +1,11 @@
+<!-- Export at 1280px wide. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="172" viewBox="0 0 640 172"><rect width="640" height="172" fill="#C9281E"/><path d="M-4,1.5 H644 V34 L372,104 Q320,122 268,104 L-4,34Z" fill="#A21B15" stroke="#22327A" stroke-width="3" stroke-linejoin="round"/><path d="M0,20 L272,90 Q320,106 368,90 L640,20" fill="none" stroke="#F6B52B" stroke-width="2"/><circle cx="320" cy="108" r="54" fill="#F6B52B" stroke="#22327A" stroke-width="3"/><circle cx="320" cy="108" r="46.5" fill="none" stroke="#C9281E" stroke-width="2"/><g transform="translate(320,106) scale(1.32)" stroke="#22327A" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
+<path d="M-4.5,-10 C-5,-20 -11,-27 -21,-26 C-27,-25 -29,-18 -25,-14.5 C-23,-13 -20.5,-14.5 -21,-17 C-17,-19.5 -12.5,-16 -11.5,-8Z" fill="#FFF5DC"/>
+<path d="M4.5,-10 C5,-20 11,-27 21,-26 C27,-25 29,-18 25,-14.5 C23,-13 20.5,-14.5 21,-17 C17,-19.5 12.5,-16 11.5,-8Z" fill="#FFF5DC"/>
+<path d="M-10,-4 C-17,-7 -25,-4 -27,3 C-21,6 -14,4.5 -10,1Z" fill="#FFF5DC"/>
+<path d="M10,-4 C17,-7 25,-4 27,3 C21,6 14,4.5 10,1Z" fill="#FFF5DC"/>
+<path d="M-4,19 C-4,26 -1.5,30 1.5,32.5 C3.5,28 4.5,24 4,19Z" fill="#FFF5DC"/>
+<path d="M0,-12.5 C8,-12.5 12.2,-8 11.4,-1 C10.8,6 7.6,10.5 7,15.5 C6.4,20 3.6,21.8 0,21.8 C-3.6,21.8 -6.4,20 -7,15.5 C-7.6,10.5 -10.8,6 -11.4,-1 C-12.2,-8 -8,-12.5 0,-12.5Z" fill="#FFF5DC"/>
+<path d="M-6.6,1.2 Q-4.6,-1.4 -2.6,1.2 M6.6,1.2 Q4.6,-1.4 2.6,1.2" fill="none"/>
+<path d="M-2.4,14.2 L0,16.2 L2.4,14.2 M0,16.2 V18.4" fill="none" stroke-width="1.9"/>
+</g></svg>

@@ -41,7 +41,8 @@
         "confirm": "Xoá",
         "message": "Xoá {{id}} khỏi dự án? Quà của đáp viên này chưa được gửi.",
         "menu": "Xoá đáp viên",
-        "onlyPending": "Chỉ xoá được đáp viên đang chờ nhận quà"
+        "onlyPending": "Chỉ xoá được đáp viên đang chờ nhận quà",
+        "failed": "Không xoá được đáp viên."
     },
     "toast": {
         "noPending": "Không có đáp viên nào đang chờ quà.",
@@ -115,12 +116,47 @@
         "title": "Mã QR của voucher",
         "alt": "Mã QR của link voucher",
         "expires": "Hạn dùng đến {{date}}",
-        "note": "Ai quét mã này cũng dùng được voucher. Chỉ đưa cho đúng đáp viên được tặng.",
+        "note": "Ai quét mã này cũng dùng được voucher. Chỉ đưa cho đúng đáp viên được tặng. Lần mở này được ghi lại với tên của bạn.",
         "copy": "Sao chép link",
         "copied": "Đã sao chép link voucher.",
         "copyFailed": "Không sao chép được link.",
         "download": "Tải về",
-        "loadFailed": "Không tải được voucher."
+        "loadFailed": "Không tải được voucher.",
+        "earlier_one": "Đã mở {{n}} lần trước đó",
+        "earlier_other": "Đã mở {{n}} lần trước đó",
+        "reasonNeeded": "Mã này đã được mở trước đó. Vui lòng ghi lý do cần mở lại, lý do sẽ được lưu vào lịch sử.",
+        "reason": "Lý do",
+        "reasonExample": "VD: đáp viên làm mất mã",
+        "showCode": "Hiện mã",
+        "limitTitle": "Bạn chưa thể mở thêm mã",
+        "limitMinutes_one": "Bạn đã mở mã của {{n}} đáp viên trong {{minutes}} phút, là mức tối đa của một tài khoản. Bạn có thể mở tiếp từ {{time}}.",
+        "limitMinutes_other": "Bạn đã mở mã của {{n}} đáp viên trong {{minutes}} phút, là mức tối đa của một tài khoản. Bạn có thể mở tiếp từ {{time}}.",
+        "limitDay_one": "Bạn đã mở mã của {{n}} đáp viên trong hôm nay, là mức tối đa của một tài khoản. Bạn có thể mở tiếp từ {{time}}.",
+        "limitDay_other": "Bạn đã mở mã của {{n}} đáp viên trong hôm nay, là mức tối đa của một tài khoản. Bạn có thể mở tiếp từ {{time}}.",
+        "limitTold": "Các Admin khác đã được báo."
+    },
+    "qrHistory": {
+        "button": "Lịch sử xem mã QR",
+        "title": "Lịch sử xem mã QR",
+        "ofProject": "Ai đã mở mã voucher của dự án này",
+        "ofPerson": "Các mã voucher {{name}} đã mở, ở tất cả dự án",
+        "columns": {
+            "opened": "Thời điểm",
+            "person": "Người mở",
+            "respondent": "Đáp viên",
+            "voucher": "Mã đơn hàng",
+            "result": "Kết quả"
+        },
+        "result": {
+            "shown": "Đã hiện mã",
+            "blocked": "Bị chặn"
+        },
+        "empty": "Chưa có mã voucher nào được mở.",
+        "loadFailed": "Không tải được lịch sử.",
+        "copyCodes_one": "Sao chép {{n}} mã đơn hàng",
+        "copyCodes_other": "Sao chép {{n}} mã đơn hàng",
+        "copied": "Đã sao chép mã đơn hàng. Bạn có thể gửi cho GotIt, hoặc dán vào Tài chính, tab Voucher GotIt, mục Tìm theo danh sách.",
+        "copyFailed": "Không sao chép được mã đơn hàng."
     },
     "sample": {
         "button": "File mẫu",

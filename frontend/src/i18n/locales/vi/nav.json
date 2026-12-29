@@ -109,7 +109,11 @@
             "feedbackMany_other": "đã gửi {{count}} góp ý cho báo giá phiên bản {{version}}",
             "answer": "đã phản hồi góp ý nhóm {{section}} (báo giá phiên bản {{version}})",
             "answerMany_one": "đã phản hồi {{count}} góp ý của báo giá phiên bản {{version}}",
-            "answerMany_other": "đã phản hồi {{count}} góp ý của báo giá phiên bản {{version}}"
+            "answerMany_other": "đã phản hồi {{count}} góp ý của báo giá phiên bản {{version}}",
+            "voucherQrMinutes_one": "đã mở mã QR voucher của {{count}} đáp viên trong {{minutes}} phút và bị tạm chặn",
+            "voucherQrMinutes_other": "đã mở mã QR voucher của {{count}} đáp viên trong {{minutes}} phút và bị tạm chặn",
+            "voucherQrDay_one": "đã mở mã QR voucher của {{count}} đáp viên trong một ngày và bị tạm chặn",
+            "voucherQrDay_other": "đã mở mã QR voucher của {{count}} đáp viên trong một ngày và bị tạm chặn"
         }
     }
 }

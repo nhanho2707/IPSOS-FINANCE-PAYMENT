@@ -187,9 +187,10 @@ class ProjectRespondentTokenService
     }
 
     /**
-     * The respondent a gift lookup belongs to: the token must be theirs (online secret or offline batch id)
-     * and the transaction one of their own. Expiry and blocking are not checked, so a respondent can look
-     * their code up again after the gift was sent, but nobody can read another respondent's code.
+     * The respondent a gift lookup belongs to: the token must be theirs, with its secret, and the transaction one
+     * of their own. Expiry and blocking are not checked, so a respondent can look their code up again after the
+     * gift was sent, but nobody can read another respondent's code. The token of a gift sent from the Gifts page
+     * does not count: that page lists it, so it would give all vouchers away past the limits of VoucherQrAccess.
      */
     public function respondentForTransactionLookup(string $token, string $transactionId): ProjectRespondent
     {
@@ -201,12 +202,7 @@ class ProjectRespondentTokenService
 
         $record = ProjectRespondentToken::where('token_public', $public)->first();
 
-        $isOwner = $record && (
-            ($record->batch_id !== null && hash_equals((string) $record->batch_id, $secret))
-            || Hash::check($secret, $record->token_hash)
-        );
-
-        if(!$isOwner){
+        if(!$record || !Hash::check($secret, $record->token_hash)){
             throw new \Exception(TransactionStatus::STATUS_INVALID, 501);
         }
 

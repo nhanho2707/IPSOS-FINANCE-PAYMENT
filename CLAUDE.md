@@ -189,6 +189,7 @@ const [actionState, setActionState] = useState<ActionState>({
 - Every row written to `quotation_events` reaches `QuotationNotifier` (through `QuotationEvent::booted`), which writes one `notifications` row for each active person who can open the quotation, except whoever did it. A new draft is not announced; never create quotation notifications anywhere else.
 - To announce another action: add it to `QuotationNotifier::MESSAGES`, to `nav.notifications.types` in both languages and to `describe()` in `NotificationBell.tsx`. The backend stores what happened in `data`; the page words it in the reader's language, and `message` is only the English fallback.
 - Feedback comments add up in one notification (`data.count`) until it is read.
+- `voucher_qr_limit` is the only type from elsewhere: `VoucherQrAccess` writes it, for Admins.
 - The bell (`components/Shell/NotificationBell.tsx`) reads `NotificationContext`, which checks the unread count every minute while the tab is visible. In-app only, no email.
 
 ## Working with External Payment Providers
@@ -204,7 +205,15 @@ const [actionState, setActionState] = useState<ActionState>({
 - The amount goes to `project_respondents.gift_amount` and replaces the price table. Always read a gift's value with `ProjectRespondent::giftAmount()`. Files with a `PriceLevel` such as `main` still work and then need province, interviewer and location.
 - `employee_id`, `province_id` and `location_id` can be null, so reports must `leftJoin` employees and provinces; an inner join drops paid gifts.
 - Delivery (`delivery_method`): `sms`; `email` (`RespondentGiftMail`, sent in the request); `qr`, where staff open the code on the Gifts page (GotIt only on this page, Vinnet has no link). Email is refused before anything is bought when there is no address or `MAIL_MAILER` is `log`: that mailer would write the voucher into the log.
-- `voucher-qr` (Admin) returns the link and its QR code for one respondent, when the gift is meant for QR or was bought but never delivered. The code is made on our server; never send a voucher link to an outside QR service.
+- `voucher-qr` (Admin) gives the link and its QR code for one respondent, when the gift is meant for QR or was bought but never delivered. The code is made on our server; never send a voucher link to an outside QR service.
+- Only a waiting respondent can be deleted: their transactions go with them, and a paid gift must stay on record.
+
+### Voucher QR codes
+- `VoucherQrAccess::open()` is the only way for staff to get a voucher link. It writes a `voucher_qr_views` row before the code is given (no row, no code), under a lock per account. Never return a link or code from another endpoint, and never store one in that table.
+- One account can open 20 different vouchers in 10 minutes and 100 a day (`VOUCHER_QR_PER_10_MINUTES`, `VOUCHER_QR_PER_DAY`); a voucher counts once, when the account first opens it. Refused with 429 and recorded as `blocked`.
+- A voucher somebody opened before needs a reason, except for the same person within 15 minutes. Without one the answer is 422 with the earlier openings.
+- Reaching a limit tells the other Admins (`voucher_qr_limit`, one unread notification per account). It opens `gifts?qr_by={user}`, the history of that person in all projects, where the order codes can be copied for GotIt and for "Find by list" on the GotIt vouchers tab.
+- The rows are never changed or deleted, and foreign keys keep a voucher that was opened from being deleted.
 
 ### Interview and gift statistics
 - `TransactionStatisticsService` feeds the Statistics page of a project and the Analysis tab of Finance (project id 0 = all projects, Admin and Finance only). The summary, the interview list and the Excel export read the same rows, so change the rule in one place.
@@ -216,9 +225,10 @@ const [actionState, setActionState] = useState<ActionState>({
 - Finance reports also list vouchers GotIt cancelled (`ProjectGotItVoucherTransaction::CANCELLED_PATTERN`; old ones were typed by hand). The export by date has one row per transaction, in the period the gift was bought, whatever happened to it later; `CancelledVouchersExport` lists the cancelled vouchers with the same columns, all of them or those bought in a period. `CancelledVouchersByProjectsExport` does the same for the export by project, with that file's columns; both extend the export they follow, so a new column appears in both files.
 
 ### Respondent-facing endpoints
-- The gift routes (`/project-management/vinnet/*`, `/gotit/*`, `/project/*`) have no login; the respondent token is the credential. Looking a gift up again (`check-transaction`) needs the token of the respondent who owns that transaction (`ProjectRespondentTokenService::respondentForTransactionLookup`).
+- The gift routes (`/project-management/vinnet/*`, `/gotit/*`, `/project/*`) have no login; the respondent token is the credential. Looking a gift up again (`check-transaction`) needs the token of the respondent who owns that transaction (`ProjectRespondentTokenService::respondentForTransactionLookup`). The token of a gift sent from the Gifts page is refused there: the page lists it for every row, so it would give all vouchers away past `VoucherQrAccess`.
 - Sending a gift holds one per-respondent lock for both providers (`ProjectRespondent::giftLock()`), so a double click cannot buy twice. A respondent whose gift already went out through one provider is refused by the other (`deliveredGiftChannel()`, `status_code` 502, which the survey scripts treat as "gift already recorded"), so re-opening an interview neither buys a second gift nor changes the recorded channel. A refusal sent after the gift was delivered is not recorded either (same code).
 - The transactions list and the date export take the provider of each row from the transaction itself (`CASE WHEN pvt.id IS NULL ...`), not from `project_respondents.channel`, which says `other` after a refusal. `php artisan gifts:fix-channels` reports (and with `--apply` corrects) respondents whose channel or refused status contradicts the gift they were delivered.
+- Telescope stores whole requests and answers, and with `APP_ENV=local` anyone can read them at `/telescope`. `TelescopeRedactor` hides links, codes, tokens and passwords by their key; add the key of any new secret field there. Keep `TELESCOPE_ENABLED=false` in production.
 - Never log card PINs, voucher links or codes, the secret half of a respondent token, the project `remember_token`, or provider keys (Vinnet merchant key, GotIt API key). Log the public half of a token (`Str::before($token, '.')`) and transaction ids instead.
 
 ### CMC Telecom (SMS)

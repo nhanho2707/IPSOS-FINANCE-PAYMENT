@@ -30,6 +30,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\OperationsTemplateController;
 use App\Http\Controllers\SilverBulletController;
+use App\Http\Controllers\VoucherQrViewController;
 
 // ══════════════════════════════════════════════════════════
 //  PUBLIC ROUTES
@@ -117,7 +118,8 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::delete('/projects/{projectId}/employees/{employeeId}/destroy', [ProjectController::class, 'bulkRemoveEmployee']);
             Route::post('/projects/{projectId}/offline/respondents/store', [ProjectRespondentController::class, 'bulkImportOfflineProjectRespondents'])->middleware('extendExecutionTime');
             Route::get('/projects/{projectId}/offline/respondents/show', [ProjectRespondentController::class, 'show']);
-            Route::get('/projects/{projectId}/offline/respondents/{projectRespondentId}/voucher-qr', [ProjectRespondentController::class, 'voucherQr']);
+            Route::post('/projects/{projectId}/offline/respondents/{projectRespondentId}/voucher-qr', [VoucherQrViewController::class, 'store'])->middleware('throttle:60,1,voucher-qr');
+            Route::get('/voucher-qr-views', [VoucherQrViewController::class, 'index']);
             Route::put('/projects/{projectId}/offline/respondents/{projectRespondentId}', [ProjectRespondentController::class, 'update']);
             Route::delete('/projects/{projectId}/offline/respondents/{projectRespondentId}/destroy', [ProjectRespondentController::class, 'bulkRemoveProjectRespondent']);
             Route::post('/projects/{projectId}/offline/respondents/{projectRespondentId}/transaction', [GotItController::class, 'perform_offline_transaction']);

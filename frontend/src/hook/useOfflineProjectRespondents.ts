@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { GiftForm, GiftStatus, GiftStatusCounts, OfflineGiftBulkSendResult, OfflineGiftSendResult, OfflineProjectRespondentData, OfflineProjectRespondentImportPayload, OfflineImportResult, VoucherQr } from "../config/OfflineProjectRespondentFieldsConfig";
+import { GiftForm, GiftStatus, GiftStatusCounts, OfflineGiftBulkSendResult, OfflineGiftSendResult, OfflineProjectRespondentData, OfflineProjectRespondentImportPayload, OfflineImportResult } from "../config/OfflineProjectRespondentFieldsConfig";
 import { ApiConfig } from "../config/ApiConfig";
 import axios from "axios";
 import { getServiceCode } from "../utils/VinnetFunctions";
@@ -289,17 +289,6 @@ export function useOfflineProjectRespondents(projectId: number) {
         }
     }, [projectId, fetchProjectRespondents, page, rowsPerPage, searchTerm]);
 
-    const fetchVoucherQr = useCallback(async (respondentId: number): Promise<VoucherQr> => {
-        const url = ApiConfig.project.voucherQr.replace("{projectId}", projectId.toString()).replace("{projectRespondentId}", respondentId.toString());
-
-        try {
-            const response = await axios.get<{ data: VoucherQr }>(url, { headers: { "Authorization": `Bearer ${localStorage.getItem("authToken")}` } });
-            return response.data.data;
-        } catch (error) {
-            throw new Error((axios.isAxiosError(error) && error.response?.data?.message) || i18n.t("gifts.qr.loadFailed"));
-        }
-    }, [projectId]);
-
     const offlineTransactionSending = useCallback(async (project_id: number, data: OfflineProjectRespondentData) => {
         setLoading(false);
         setError(false);
@@ -396,7 +385,6 @@ export function useOfflineProjectRespondents(projectId: number) {
         removeProjectRespondent,
         addRespondent,
         updateRespondent,
-        fetchVoucherQr,
         page,
         rowsPerPage,
         searchTerm,

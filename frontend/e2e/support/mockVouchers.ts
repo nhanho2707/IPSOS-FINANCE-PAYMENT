@@ -18,3 +18,19 @@ export const voucherPage = (vouchers: typeof gotitVouchers, status: string) => {
     const count = (value: string) => vouchers.filter((item) => item.status === value).length;
     return { status_code: 200, message: "", data: rows, meta: { current_page: 1, last_page: 1, total: rows.length, counts: { success: count("success"), cancelled: count("cancelled") } } };
 };
+
+// Openings of voucher codes, the latest first: Lan Tran went on until the limit of the account.
+const qrView = (id: number, opened_at: string, opened_by: string, respondent: number, extra: object = {}) => ({
+    id, opened_at, opened_by, ip_address: opened_by === "Lan Tran" ? "10.12.4.87" : "10.12.4.21", result: "shown", reason: null,
+    order_code: `IPSOS_VN2604_${7100 + respondent}`, amount: 100000, respondent_id: `GIFT-${String(respondent).padStart(4, "0")}`,
+    project_code: "VN2604", project_name: "VINAMILK_BHT_Q4", ...extra,
+});
+
+export const qrViews = [
+    qrView(6, "2026-11-02T01:52:00Z", "Lan Tran", 5, { result: "blocked" }),
+    qrView(5, "2026-11-02T01:51:00Z", "Lan Tran", 4),
+    qrView(4, "2026-11-02T01:50:00Z", "Lan Tran", 3),
+    qrView(3, "2026-11-02T01:48:00Z", "Lan Tran", 1, { reason: "Khách làm mất mã, gửi lại qua Zalo" }),
+    qrView(2, "2026-11-01T08:20:00Z", "Nhan Ho", 2),
+    qrView(1, "2026-11-01T03:05:00Z", "Nhan Ho", 1),
+];

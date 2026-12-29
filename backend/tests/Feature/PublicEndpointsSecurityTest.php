@@ -114,6 +114,8 @@ class PublicEndpointsSecurityTest extends TestCase
             ['token' => 'unknown.' . self::SECRET, 'transaction_id' => 'vinnet-uuid-1'],
             // A real token cannot read another respondent's card.
             ['token' => 'pub-1.' . self::SECRET, 'transaction_id' => 'vinnet-uuid-2'],
+            // The token of a gift sent from the Gifts page, which that page shows for every respondent.
+            ['token' => 'pub-2.BATCH7', 'transaction_id' => 'vinnet-uuid-2'],
         ];
 
         foreach ($cases as $payload) {
@@ -129,19 +131,17 @@ class PublicEndpointsSecurityTest extends TestCase
     {
         $this->mock(VinnetService::class, function ($mock) {
             $mock->shouldReceive('authenticate_token')->andReturn(['code' => 0, 'token' => 'vinnet-token']);
-            $mock->shouldReceive('check_transaction')->twice()->andReturn([
+            $mock->shouldReceive('check_transaction')->once()->andReturn([
                 'code' => 0,
                 'pay_item' => ['totalAmt' => 50000, 'cardItems' => [['pinCode' => '1234', 'serialNo' => 'S1', 'expiryDate' => '2027-01-01']]],
             ]);
         });
 
-        // Online token (secret) and offline token (batch id), both already blocked after the gift.
-        foreach ([['pub-1.' . self::SECRET, 'vinnet-uuid-1'], ['pub-2.BATCH7', 'vinnet-uuid-2']] as [$token, $transactionId]) {
-            $this->postJson('/api/project-management/vinnet/check-transaction', ['token' => $token, 'transaction_id' => $transactionId])
-                ->assertOk()
-                ->assertJson(['status_code' => 900])
-                ->assertJsonFragment(['data' => "IPSOS cam on ban. Tang ban ma dien thoai:\n50K:Code:1234,Seri:S1,Exp:2027-01-01"]);
-        }
+        // The token is already blocked after the gift.
+        $this->postJson('/api/project-management/vinnet/check-transaction', ['token' => 'pub-1.' . self::SECRET, 'transaction_id' => 'vinnet-uuid-1'])
+            ->assertOk()
+            ->assertJson(['status_code' => 900])
+            ->assertJsonFragment(['data' => "IPSOS cam on ban. Tang ban ma dien thoai:\n50K:Code:1234,Seri:S1,Exp:2027-01-01"]);
     }
 
     public function test_a_gotit_voucher_lookup_needs_the_owners_token(): void
@@ -150,7 +150,9 @@ class PublicEndpointsSecurityTest extends TestCase
             ->assertForbidden()
             ->assertJson(['status_code' => 995]);
 
-        $this->postJson('/api/project-management/gotit/check-transaction', ['token' => 'pub-2.wrong', 'transaction_id' => 'IPSOS_gotit-ref-2'])
-            ->assertForbidden();
+        foreach (['pub-2.wrong', 'pub-2.BATCH7'] as $token) {
+            $this->postJson('/api/project-management/gotit/check-transaction', ['token' => $token, 'transaction_id' => 'IPSOS_gotit-ref-2'])
+                ->assertForbidden();
+        }
     }
 }

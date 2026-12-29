@@ -33,6 +33,8 @@ const describe = (t: TFunction, { type, data }: AppNotification): string | null 
             return count > 1 ? t("nav.notifications.types.feedbackMany", { version, count }) : t("nav.notifications.types.feedback", { version, section });
         case "quotation_feedback_answered":
             return count > 1 ? t("nav.notifications.types.answerMany", { version, count }) : t("nav.notifications.types.answer", { version, section });
+        case "voucher_qr_limit":
+            return data?.minutes ? t("nav.notifications.types.voucherQrMinutes", { count, minutes: data.minutes }) : t("nav.notifications.types.voucherQrDay", { count });
         default: return null;
     }
 };

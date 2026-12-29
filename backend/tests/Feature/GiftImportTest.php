@@ -83,6 +83,7 @@ class GiftImportTest extends TestCase
 
         (require database_path('migrations/2026_12_22_000005_let_project_respondents_carry_their_own_gift.php'))->up();
         (require database_path('migrations/2026_12_24_000002_add_authors_and_note_to_project_respondents_table.php'))->up();
+        (require database_path('migrations/2026_12_29_000001_create_voucher_qr_views_table.php'))->up();
 
         DB::table('roles')->insert([['id' => 1, 'name' => 'Admin'], ['id' => 2, 'name' => 'Researcher']]);
         DB::table('users')->insert([['id' => 1, 'name' => 'Nhan Ho', 'email' => 'a@example.com', 'password' => 'x'], ['id' => 2, 'name' => 'Quang Le', 'email' => 'b@example.com', 'password' => 'x']]);
@@ -188,22 +189,22 @@ class GiftImportTest extends TestCase
         $this->import([['phone_number' => '0903412887', 'price_level' => '100000', 'channel' => 'gotit', 'delivery_method' => 'qr']])->assertOk();
         $id = DB::table('project_respondents')->value('id');
         $qr = "/api/project-management/projects/1/offline/respondents/{$id}/voucher-qr";
-        $this->getJson($qr)->assertNotFound();
+        $this->postJson($qr)->assertNotFound();
 
         $this->gotitSells(100000);
         $this->send('gotit', 'qr')->assertOk()->assertJson(['status_code' => 900]);
         Mail::assertNothingSent();
 
         Log::spy();
-        $data = $this->getJson($qr)->assertOk()->json('data');
+        $data = $this->postJson($qr)->assertOk()->json('data');
         $this->assertSame([self::LINK, 100000], [$data['voucher_link'], $data['amount']]);
         $this->assertStringStartsWith('data:image/png;base64,', $data['qr_code']);
         Log::shouldHaveReceived('info')->withArgs(fn ($message, $context = []) => !str_contains($message . json_encode($context), 'AbCd1234'));
         $this->assertTrue($this->getJson('/api/project-management/projects/1/offline/respondents/show')->json('data.0.can_show_qr'));
 
-        $this->getJson("/api/project-management/projects/2/offline/respondents/{$id}/voucher-qr")->assertNotFound();
+        $this->postJson("/api/project-management/projects/2/offline/respondents/{$id}/voucher-qr")->assertNotFound();
         Sanctum::actingAs(User::findOrFail(2));
-        $this->getJson($qr)->assertForbidden();
+        $this->postJson($qr)->assertForbidden();
     }
 
     public function test_a_gotit_voucher_is_sent_by_email_and_a_failed_email_can_be_recovered(): void
@@ -215,11 +216,11 @@ class GiftImportTest extends TestCase
         $this->send('gotit', 'email')->assertOk()->assertJson(['status_code' => 900]);
         Mail::assertSent(RespondentGiftMail::class, fn ($mail) => $mail->hasTo('an@example.com') && $mail->voucherLink === self::LINK && $mail->amount === 100000);
         $this->assertSame(ProjectRespondent::STATUS_RESPONDENT_GIFT_RECEIVED, DB::table('project_respondents')->value('status'));
-        $this->getJson("/api/project-management/projects/1/offline/respondents/{$id}/voucher-qr")->assertNotFound();
+        $this->postJson("/api/project-management/projects/1/offline/respondents/{$id}/voucher-qr")->assertNotFound();
 
         // Bought but not delivered: staff can hand the voucher over themselves.
         DB::table('project_respondents')->update(['status' => ProjectRespondent::STATUS_RESPONDENT_GIFT_NOT_RECEIVED]);
-        $this->getJson("/api/project-management/projects/1/offline/respondents/{$id}/voucher-qr")->assertOk();
+        $this->postJson("/api/project-management/projects/1/offline/respondents/{$id}/voucher-qr")->assertOk();
     }
 
     public function test_an_email_that_cannot_be_sent_is_reported(): void
@@ -375,6 +376,22 @@ class GiftImportTest extends TestCase
         $this->assertTrue($respondent->giftChangedSinceLoaded());
         DB::table('project_respondents')->delete();
         $this->assertTrue($respondent->giftChangedSinceLoaded());
+    }
+
+    public function test_only_a_waiting_respondent_can_be_deleted(): void
+    {
+        $this->import([['phone_number' => '0903412887', 'price_level' => '100000', 'channel' => 'gotit']])->assertOk();
+        $row = DB::table('project_respondents')->first();
+        $delete = fn () => $this->deleteJson("/api/project-management/projects/1/offline/respondents/{$row->id}/destroy", ['shell_chainid' => $row->shell_chainid, 'respondent_id' => $row->respondent_id]);
+
+        // Their voucher, which was paid for, would go with them.
+        DB::table('project_respondents')->update(['status' => ProjectRespondent::STATUS_RESPONDENT_GIFT_RECEIVED]);
+        $delete()->assertStatus(409);
+        $this->assertSame(1, DB::table('project_respondents')->count());
+
+        DB::table('project_respondents')->update(['status' => ProjectRespondent::STATUS_RESPONDENT_PENDING]);
+        $delete()->assertOk()->assertJson(['success' => true]);
+        $this->assertSame(0, DB::table('project_respondents')->count());
     }
 
     private function edit(int $id, array $row): TestResponse

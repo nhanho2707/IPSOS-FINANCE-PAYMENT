@@ -18,8 +18,6 @@ use App\Http\Requests\ProjectRespondentIndexRequest;
 use App\Http\Requests\UpdateGiftRespondentRequest;
 use App\Http\Resources\ProjectRespondentResource;
 use App\Services\OfflineRespondentImportService;
-use Endroid\QrCode\Builder\Builder as QrBuilder;
-use Endroid\QrCode\Writer\PngWriter;
 
 class ProjectRespondentController extends Controller
 {
@@ -214,34 +212,6 @@ class ProjectRespondentController extends Controller
         return response()->json(['status_code' => 200, 'message' => 'Successful.', 'data' => new ProjectRespondentResource($respondent->refresh())]);
     }
 
-    /**
-     * The voucher as a QR code, for staff to show or pass on. The link is as good as money, so it is only given
-     * here, one respondent at a time, and never written to the log.
-     */
-    public function voucherQr(Request $request, int $projectId, int $projectRespondentId): JsonResponse
-    {
-        $respondent = ProjectRespondent::where('project_id', $projectId)->find($projectRespondentId);
-
-        if (!$respondent || !$respondent->canShowVoucherQr()) {
-            return response()->json(['status_code' => 404, 'message' => 'Đáp viên này không có voucher để hiện mã QR.'], 404);
-        }
-
-        $voucher = $respondent->vouchersWithLink()->latest('id')->first();
-
-        Log::info('Voucher QR shown', ['project_respondent_id' => $respondent->id, 'user_id' => $request->user()->id]);
-
-        return response()->json([
-            'status_code' => 200,
-            'message' => 'Successful.',
-            'data' => [
-                'voucher_link' => $voucher->giftLink(),
-                'qr_code' => QrBuilder::create()->writer(new PngWriter())->data($voucher->giftLink())->size(480)->margin(16)->build()->getDataUri(),
-                'amount' => (int) $voucher->voucher_value,
-                'expired_date' => $voucher->voucher_expired_date,
-            ],
-        ]);
-    }
-
     public function bulkRemoveProjectRespondent(Request $request, $projectId, $projectRespondentId)
     {
         try
@@ -285,6 +255,14 @@ class ProjectRespondentController extends Controller
                     'success' => false,
                     'message' => 'Respondent data mismatch. Delete aborted.'
                 ]);
+            }
+
+            // Deleting a respondent deletes their transactions too, and a gift that was paid for must stay on record.
+            if ($projectRespondent->status !== ProjectRespondent::STATUS_RESPONDENT_PENDING) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Chỉ xoá được đáp viên chưa gửi quà.'
+                ], 409);
             }
 
             $projectRespondent->delete();

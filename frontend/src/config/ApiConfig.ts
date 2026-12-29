@@ -27,6 +27,7 @@ export const ApiConfig = {
     removeProjectRespondent: `${host}/api/project-management/projects/{projectId}/offline/respondents/{projectRespondentId}/destroy`,
     updateOfflineProjectRespondent: `${host}/api/project-management/projects/{projectId}/offline/respondents/{projectRespondentId}`,
     voucherQr: `${host}/api/project-management/projects/{projectId}/offline/respondents/{projectRespondentId}/voucher-qr`,
+    voucherQrViews: `${host}/api/project-management/voucher-qr-views`,
     offlineTransactionSending: `${host}/api/project-management/projects/{projectId}/offline/respondents/{projectRespondentId}/transaction`,
     verifyTransactionToken: `${host}/api/project-management/project/verify_token`,
     

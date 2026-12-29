@@ -17,6 +17,8 @@ export interface AppNotification {
         section?: string;
         note?: string;
         count?: number;
+        // Null when the limit of a day was reached.
+        minutes?: number | null;
     } | null;
     url: string | null;
     read_at: string | null;

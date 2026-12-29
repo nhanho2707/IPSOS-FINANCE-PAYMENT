@@ -109,7 +109,11 @@
             "feedbackMany_other": "gave {{count}} comments on quotation version {{version}}",
             "answer": "answered the feedback on {{section}} (quotation version {{version}})",
             "answerMany_one": "answered {{count}} comment on quotation version {{version}}",
-            "answerMany_other": "answered {{count}} comments on quotation version {{version}}"
+            "answerMany_other": "answered {{count}} comments on quotation version {{version}}",
+            "voucherQrMinutes_one": "opened the voucher QR code of {{count}} respondent within {{minutes}} minutes and was stopped",
+            "voucherQrMinutes_other": "opened the voucher QR codes of {{count}} respondents within {{minutes}} minutes and was stopped",
+            "voucherQrDay_one": "opened the voucher QR code of {{count}} respondent in one day and was stopped",
+            "voucherQrDay_other": "opened the voucher QR codes of {{count}} respondents in one day and was stopped"
         }
     }
 }

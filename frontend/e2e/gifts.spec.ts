@@ -2,6 +2,7 @@ import { Page } from "@playwright/test";
 import * as XLSX from "xlsx";
 import { apiPath, capture, expect, signInAs, test } from "./support/test";
 import { respondents } from "./support/mockApi";
+import { qrViews } from "./support/mockVouchers";
 
 const PROJECT = "/project-management/projects/1";
 // A 1x1 image: what is in the code is checked by the backend tests.
@@ -76,14 +77,16 @@ test("a gift is sent the way the file says and its QR code can be shown", async 
         row = { ...row, status: "success", can_show_qr: true };
         return route.fulfill({ json: { status_code: 900, message: "Success" } });
     });
-    await page.route(apiPath(`${PROJECT}/offline/respondents/100/voucher-qr`), (route) => route.fulfill({ json: {
-        data: { voucher_link: "https://v.gotit.vn/AbCd1234", qr_code: PIXEL, amount: 100000, expired_date: "2027-06-01" },
-    } }));
+    const opened: string[] = [];
+    await page.route(apiPath(`${PROJECT}/offline/respondents/100/voucher-qr`), (route) => {
+        opened.push(route.request().method());
+        return route.fulfill({ json: { data: { voucher_link: "https://v.gotit.vn/AbCd1234", qr_code: PIXEL, amount: 100000, expired_date: "2027-06-01", earlier: { count: 0, latest: [] } } } });
+    });
 
     await page.goto(`${PROJECT}/gifts`);
     await expect(page.getByText("by QR code")).toBeVisible();
     await page.getByRole("button", { name: "Send gift" }).click();
-    await page.getByRole("button", { name: "QR code" }).click();
+    await page.getByRole("button", { name: "QR code", exact: true }).click();
     expect(method).toBe("qr");
 
     const dialog = page.getByRole("dialog", { name: "Voucher QR code" });
@@ -93,6 +96,9 @@ test("a gift is sent the way the file says and its QR code can be shown", async 
     await expect(dialog.getByRole("link", { name: "Download" })).toHaveAttribute("download", "qr-GIFT-0001.png");
     await dialog.getByRole("button", { name: "Copy link" }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("https://v.gotit.vn/AbCd1234");
+    await expect(dialog).toContainText("This opening is recorded with your name.");
+    // Opening it is written down, so the page asks once and only when somebody wants to see it.
+    expect(opened).toEqual(["POST"]);
     await capture(page, testInfo, "gifts-qr", { fullPage: false });
 });
 
@@ -173,4 +179,106 @@ test("a waiting gift is edited, also when it was selected", async ({ page }, tes
     // Already sent.
     await page.getByRole("button", { name: `Actions for ${respondents[2].respondent_id}` }).click();
     await expect(page.getByRole("menuitem", { name: "Edit gift" })).toHaveCount(0);
+});
+
+test("a code that was opened before needs a reason, and the limit of an account is explained", async ({ page, consoleErrors }, testInfo) => {
+    const rows = respondents.slice(0, 2).map((row, i) => ({ ...row, respondent_id: `GIFT-000${i + 1}`, status: "success", can_show_qr: true, can_edit: false }));
+    await page.route(apiPath(`${PROJECT}/offline/respondents/show`), (route) => route.fulfill({ json: {
+        data: rows, meta: { total: 2, last_page: 1, current_page: 1, status_counts: { pending: 0, success: 2, failed: 0, refused: 0 } },
+    } }));
+    const earlier = { count: 12, latest: [qrViews[3], qrViews[5]] };
+    const reasons: (string | undefined)[] = [];
+    await page.route(apiPath(`${PROJECT}/offline/respondents/100/voucher-qr`), (route) => {
+        const { reason } = route.request().postDataJSON();
+        reasons.push(reason);
+        return reason
+            ? route.fulfill({ json: { data: { voucher_link: "https://v.gotit.vn/AbCd1234", qr_code: PIXEL, amount: 100000, expired_date: "2027-06-01", earlier } } })
+            : route.fulfill({ status: 422, json: { status_code: 422, message: "Mã này đã được mở trước đó.", data: { earlier } } });
+    });
+    await page.route(apiPath(`${PROJECT}/offline/respondents/101/voucher-qr`), (route) => route.fulfill({ status: 429, json: {
+        status_code: 429, message: "", data: { count: 20, minutes: 10, retry_at: "2026-11-02T02:10:00Z" },
+    } }));
+
+    await page.goto(`${PROJECT}/gifts`);
+    await page.getByRole("button", { name: "QR code", exact: true }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Voucher QR code" });
+    const show = dialog.getByRole("button", { name: "Show the code" });
+    await expect(dialog).toContainText("Opened 12 times before");
+    await expect(dialog.getByRole("listitem").first()).toContainText("Lan Tran");
+    await expect(dialog.getByRole("listitem").first()).toContainText("“Khách làm mất mã, gửi lại qua Zalo” · 10.12.4.87");
+    await expect(dialog.getByRole("img")).toHaveCount(0);
+    await expect(show).toBeDisabled();
+    await dialog.getByLabel("Reason").fill("  ");
+    await expect(show).toBeDisabled();
+    await capture(page, testInfo, "gifts-qr-reason", { fullPage: false });
+
+    await dialog.getByLabel("Reason").fill("Máy của đáp viên hết pin ");
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByRole("img", { name: "QR code of the voucher link" })).toBeVisible();
+    await expect(dialog).toContainText("Opened 12 times before");
+    expect(reasons).toEqual([undefined, "Máy của đáp viên hết pin"]);
+    await capture(page, testInfo, "gifts-qr-opened-before", { fullPage: false });
+    await dialog.getByRole("button", { name: "Close" }).click();
+
+    await page.getByRole("button", { name: "QR code", exact: true }).last().click();
+    await expect(dialog.getByRole("alert")).toContainText("You opened the codes of 20 respondents within 10 minutes, the limit for one account.");
+    await expect(dialog.getByRole("alert")).toContainText("The other Admins have been told.");
+    await expect(dialog.getByRole("link")).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Copy link" })).toHaveCount(0);
+    await capture(page, testInfo, "gifts-qr-limit", { fullPage: false });
+    consoleErrors.length = 0;
+});
+
+test("a respondent whose gift was sent meanwhile is not removed", async ({ page, consoleErrors }) => {
+    await page.route(apiPath(`${PROJECT}/offline/respondents/100/destroy`), (route) => route.fulfill({ status: 409, json: { success: false, message: "" } }));
+    await page.goto(`${PROJECT}/gifts`);
+    await page.getByRole("button", { name: "Actions for INS-48210" }).click();
+    await page.getByRole("menuitem", { name: "Remove respondent" }).click();
+    await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(page.getByText("Only respondents still waiting for a gift can be removed")).toBeVisible();
+    consoleErrors.length = 0;
+});
+
+test("the alert about a reached limit leads to the vouchers that person opened", async ({ page, context }, testInfo) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const data = { actor: "Lan Tran", count: 20, minutes: 10, internal_code: "VN2604", project_name: "VINAMILK_BHT_Q4" };
+    await page.route(apiPath("/notifications"), (route) => route.fulfill({ json: {
+        data: [
+            { id: 9, type: "voucher_qr_limit", message: "", data, url: `${PROJECT}/gifts?qr_by=2`, read_at: null, created_at: "2026-11-02T01:52:00Z" },
+            { id: 8, type: "voucher_qr_limit", message: "", data: { ...data, count: 100, minutes: null }, url: null, read_at: "2026-10-31T02:00:00Z", created_at: "2026-10-30T08:00:00Z" },
+        ],
+        meta: { current_page: 1, last_page: 1, unread: 1 },
+    } }));
+    const asked: string[] = [];
+    await page.route(apiPath("/project-management/voucher-qr-views"), (route) => {
+        const query = new URL(route.request().url()).searchParams;
+        asked.push(query.toString());
+        const views = query.get("user_id") ? qrViews.slice(0, 4) : qrViews;
+        return route.fulfill({ json: { data: views, meta: { total: views.length } } });
+    });
+
+    await page.goto(`${PROJECT}/overview`);
+    await page.getByRole("button", { name: /^Notifications/ }).click();
+    const bell = page.getByRole("dialog", { name: "Notifications" });
+    await expect(bell.getByRole("listitem").last()).toContainText("Lan Tran opened the voucher QR codes of 100 respondents in one day and was stopped");
+    await bell.getByText("Lan Tran opened the voucher QR codes of 20 respondents within 10 minutes and was stopped").click();
+
+    const drawer = page.getByRole("dialog", { name: "QR code history" });
+    await expect(drawer).toContainText("Voucher codes opened by Lan Tran, in all projects");
+    await expect(drawer.getByRole("row")).toHaveCount(5);
+    await expect(drawer.getByRole("row").nth(1)).toContainText("Stopped");
+    await capture(page, testInfo, "gifts-qr-history", { fullPage: false });
+
+    // Only the vouchers that were really shown, one per line, the way "Find by list" of the GotIt vouchers takes them.
+    await drawer.getByRole("button", { name: "Copy 3 order codes" }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("IPSOS_VN2604_7104\nIPSOS_VN2604_7103\nIPSOS_VN2604_7101");
+    await drawer.getByRole("button", { name: "Close" }).click();
+    await expect(drawer).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`${PROJECT}/gifts$`));
+
+    await page.getByRole("button", { name: "QR code history" }).click();
+    await expect(drawer).toContainText("Who opened the voucher codes of this project");
+    await expect(drawer.getByRole("row")).toHaveCount(7);
+    // The dev server runs effects of a freshly loaded page twice.
+    expect([...new Set(asked)]).toEqual(["user_id=2&page=1&per_page=100", "project_id=1&page=1&per_page=100"]);
 });

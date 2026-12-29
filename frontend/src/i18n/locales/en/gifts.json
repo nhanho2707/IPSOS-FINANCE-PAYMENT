@@ -41,7 +41,8 @@
         "confirm": "Remove",
         "message": "Remove {{id}} from this project? Their gift has not been sent yet.",
         "menu": "Remove respondent",
-        "onlyPending": "Only respondents still waiting for a gift can be removed"
+        "onlyPending": "Only respondents still waiting for a gift can be removed",
+        "failed": "Could not remove the respondent."
     },
     "toast": {
         "noPending": "No respondents are waiting for a gift.",
@@ -115,12 +116,47 @@
         "title": "Voucher QR code",
         "alt": "QR code of the voucher link",
         "expires": "Valid until {{date}}",
-        "note": "Whoever scans this code can use the voucher. Show it only to the respondent it belongs to.",
+        "note": "Whoever scans this code can use the voucher. Show it only to the respondent it belongs to. This opening is recorded with your name.",
         "copy": "Copy link",
         "copied": "Voucher link copied.",
         "copyFailed": "Could not copy the link.",
         "download": "Download",
-        "loadFailed": "Could not load the voucher."
+        "loadFailed": "Could not load the voucher.",
+        "earlier_one": "Opened {{n}} time before",
+        "earlier_other": "Opened {{n}} times before",
+        "reasonNeeded": "This code was opened before. Say why it is needed again; your reason is kept in the history.",
+        "reason": "Reason",
+        "reasonExample": "e.g. the respondent lost the code",
+        "showCode": "Show the code",
+        "limitTitle": "You cannot open another code yet",
+        "limitMinutes_one": "You opened the code of {{n}} respondent within {{minutes}} minutes, the limit for one account. The next one is possible from {{time}}.",
+        "limitMinutes_other": "You opened the codes of {{n}} respondents within {{minutes}} minutes, the limit for one account. The next one is possible from {{time}}.",
+        "limitDay_one": "You opened the code of {{n}} respondent today, the limit for one account. The next one is possible from {{time}}.",
+        "limitDay_other": "You opened the codes of {{n}} respondents today, the limit for one account. The next one is possible from {{time}}.",
+        "limitTold": "The other Admins have been told."
+    },
+    "qrHistory": {
+        "button": "QR code history",
+        "title": "QR code history",
+        "ofProject": "Who opened the voucher codes of this project",
+        "ofPerson": "Voucher codes opened by {{name}}, in all projects",
+        "columns": {
+            "opened": "Opened",
+            "person": "By",
+            "respondent": "Respondent",
+            "voucher": "Order code",
+            "result": "Result"
+        },
+        "result": {
+            "shown": "Shown",
+            "blocked": "Stopped"
+        },
+        "empty": "No voucher code was opened yet.",
+        "loadFailed": "Could not load the history.",
+        "copyCodes_one": "Copy {{n}} order code",
+        "copyCodes_other": "Copy {{n}} order codes",
+        "copied": "Order codes copied. Send them to GotIt, or paste them in Finance, GotIt vouchers, Find by list.",
+        "copyFailed": "Could not copy the order codes."
     },
     "sample": {
         "button": "Sample file",

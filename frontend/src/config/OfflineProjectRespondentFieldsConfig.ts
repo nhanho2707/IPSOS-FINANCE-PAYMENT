@@ -104,15 +104,6 @@ export interface GiftForm {
     note: string;
 }
 
-export interface VoucherQr {
-    voucher_link: string;
-    // PNG as a data URI.
-    qr_code: string;
-    amount: number;
-    expired_date: string | null;
-}
-
-
 export interface OfflineGiftSendResult {
     row: OfflineProjectRespondentData,
     success: boolean,

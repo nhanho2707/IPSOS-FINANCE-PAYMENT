@@ -1,5 +1,6 @@
 import { Alert, AlertTitle, Box, Button, Checkbox, Stack, Tooltip, Typography } from "@mui/material";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { GiftForm, GiftStatus, IMPORT_SAMPLE_HEADERS, missingImportColumns, OfflineGiftBulkSendResult, OfflineImportResult, OfflineProjectRespondentData, toImportRows } from "../../config/OfflineProjectRespondentFieldsConfig";
 import { ColumnFormat } from "../../config/ColumnConfig";
 import ResourceTable from "../../components/Table/ResourceTable";
@@ -7,16 +8,19 @@ import CellStack from "../../components/Table/CellStack";
 import ProviderBadge from "../../components/ProviderBadge";
 import GiftRespondentDialog from "../../components/Gifts/GiftRespondentDialog";
 import VoucherQrDialog from "../../components/Gifts/VoucherQrDialog";
+import VoucherQrHistoryDrawer from "../../components/Gifts/VoucherQrHistoryDrawer";
 import RowActions from "../../components/Table/RowActions";
 import BulkActionBar from "../../components/Table/BulkActionBar";
 import EmptyState from "../../components/EmptyState";
 import ProjectPageActions from "../../components/ProjectPageActions";
+import axios from "axios";
 import * as XLSX from "xlsx";
 import ConfirmDialog from "../../components/Dialogs/ConfirmDialog";
 import useDialog from "../../hook/useDialog";
 import { useProjectContext } from "../../hook/useProjectContext";
 import { MAX_CONSECUTIVE_GIFT_FAILURES, useOfflineProjectRespondents } from "../../hook/useOfflineProjectRespondents";
-import { Add, DeleteOutlineOutlined, EditOutlined, FileDownloadOutlined, FileUploadOutlined, QrCode2Outlined, StopCircleOutlined } from "@mui/icons-material";
+import { openVoucherQr } from "../../hook/useVoucherQrViews";
+import { Add, DeleteOutlineOutlined, EditOutlined, FileDownloadOutlined, FileUploadOutlined, HistoryOutlined, QrCode2Outlined, StopCircleOutlined } from "@mui/icons-material";
 import CardGiftcardIcon from '@mui/icons-material/CardGiftcard';
 import StatusChip from "../../components/StatusChip";
 import { getStatusTone, TRANSACTION_STATUS_TONE } from "../../config/ThemeConfig";
@@ -113,7 +117,7 @@ const Gifts: React.FC = () => {
 
     const { openDialog, closeDialog, dialogProps } = useDialog();
 
-    const { offineProjectRespondents, removeProjectRespondent, addRespondent, updateRespondent, fetchVoucherQr, offlineTransactionSending, bulkOfflineTransactionSending, fetchAllPendingProjectRespondents, importOfflineProjectRespondents, loading: loadingOfflineProjectRespondents, error: errorOfflineProjectRespondents, message: messageOfflineProjectRespondents, page, rowsPerPage, searchTerm, total, setSearchTerm, setPage, setRowsPerPage, statusFilter, setStatusFilter, statusCounts } = useOfflineProjectRespondents(projectId);
+    const { offineProjectRespondents, removeProjectRespondent, addRespondent, updateRespondent, offlineTransactionSending, bulkOfflineTransactionSending, fetchAllPendingProjectRespondents, importOfflineProjectRespondents, loading: loadingOfflineProjectRespondents, error: errorOfflineProjectRespondents, message: messageOfflineProjectRespondents, page, rowsPerPage, searchTerm, total, setSearchTerm, setPage, setRowsPerPage, statusFilter, setStatusFilter, statusCounts } = useOfflineProjectRespondents(projectId);
     const [ loadingRowId, setLoadingRowId ] = useState<string | null>(null);
 
     const [ selectedRows, setSelectedRows ] = useState<Record<number, OfflineProjectRespondentData>>({});
@@ -122,6 +126,7 @@ const Gifts: React.FC = () => {
     const [ bulkOutcome, setBulkOutcome ] = useState<BulkSendOutcome | null>(null);
     const [ importOutcome, setImportOutcome ] = useState<OfflineImportResult | null>(null);
     const [ qrRow, setQrRow ] = useState<OfflineProjectRespondentData | null>(null);
+    const [ historyOpen, setHistoryOpen ] = useState(false);
     const [ formOpen, setFormOpen ] = useState(false);
     const [ editing, setEditing ] = useState<OfflineProjectRespondentData | null>(null);
     const [ stopRequested, setStopRequested ] = useState<boolean>(false);
@@ -133,6 +138,17 @@ const Gifts: React.FC = () => {
     const selectedOnPageCount = pendingRowsOnPage.filter(r => selectedRows[r.id]).length;
 
     const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+    // Where the notification about a reached limit leads to: everything that person opened, in all projects.
+    const [ searchParams, setSearchParams ] = useSearchParams();
+    const historyOfUser = Number(searchParams.get("qr_by")) || undefined;
+
+    const closeHistory = () => {
+        setHistoryOpen(false);
+        if (historyOfUser) setSearchParams((params) => { params.delete("qr_by"); return params; }, { replace: true });
+    };
+
+    const openVoucher = useCallback((respondentId: number, reason?: string) => openVoucherQr(projectId, respondentId, reason), [projectId]);
 
     // Rows sent one by one (or changed elsewhere) must not be sent again by the next bulk run.
     useEffect(() => {
@@ -154,6 +170,7 @@ const Gifts: React.FC = () => {
             await removeProjectRespondent(projectId, row);
         } catch(error){
             console.error('Failed to remove respondent', error);
+            showToast(t(axios.isAxiosError(error) && error.response?.status === 409 ? "gifts.remove.onlyPending" : "gifts.remove.failed"), "error");
         }finally{
             closeDialog();
         }
@@ -667,9 +684,14 @@ const Gifts: React.FC = () => {
                     onChange: handleSearchChange,
                 }}
                 toolbarActions={selectedCount === 0 && !bulkSending && (
-                    <Button size="small" color="inherit" onClick={handleSelectAllPending} loading={loadingSelectAllPending}>
-                        {t("gifts.bulk.selectAllPending")}
-                    </Button>
+                    <>
+                        <Button size="small" color="inherit" startIcon={<HistoryOutlined />} onClick={() => setHistoryOpen(true)}>
+                            {t("gifts.qrHistory.button")}
+                        </Button>
+                        <Button size="small" color="inherit" onClick={handleSelectAllPending} loading={loadingSelectAllPending}>
+                            {t("gifts.bulk.selectAllPending")}
+                        </Button>
+                    </>
                 )}
                 bulkBar={bulkBar}
                 banner={(bulkOutcome || importOutcome || failedBanner) && (
@@ -703,7 +725,14 @@ const Gifts: React.FC = () => {
 
             <GiftRespondentDialog open={formOpen} respondent={editing} onSave={handleSaveGift} onClose={() => setFormOpen(false)} />
 
-            <VoucherQrDialog respondent={qrRow} loadVoucher={fetchVoucherQr} onClose={() => setQrRow(null)} />
+            <VoucherQrDialog respondent={qrRow} openVoucher={openVoucher} onClose={() => setQrRow(null)} />
+
+            <VoucherQrHistoryDrawer
+                open={historyOpen || historyOfUser !== undefined}
+                projectId={historyOfUser === undefined ? projectId : undefined}
+                userId={historyOfUser}
+                onClose={closeHistory}
+            />
 
             <ConfirmDialog {...dialogProps} />
         </>

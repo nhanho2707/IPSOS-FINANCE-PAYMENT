@@ -7,18 +7,21 @@ use App\Services\VinnetService;
 use Illuminate\Database\Query\Builder;
 
 /**
- * Every voucher GotIt cancelled, whenever it was bought. Same columns as the export by date, so Finance can find
- * the rows in the files it already has by their transaction id.
+ * The vouchers GotIt cancelled: all of them, or those bought in a period, which are the cancelled rows of the
+ * export by date. Same columns as that export, so Finance can find the rows in the files it already has by their
+ * transaction id.
  */
 class CancelledVouchersExport extends TransactionsExport
 {
-    public function __construct($userName, VinnetService $vinnetService)
+    public function __construct(?string $fromDate, ?string $toDate, $userName, VinnetService $vinnetService)
     {
-        parent::__construct(null, null, $userName, $vinnetService);
+        parent::__construct($fromDate, $toDate, $userName, $vinnetService);
     }
 
     protected function transactions(): Builder
     {
-        return $this->gotitVouchers()->where('voucher_status', 'like', ProjectGotItVoucherTransaction::CANCELLED_PATTERN);
+        return $this->gotitVouchers()
+            ->where('voucher_status', 'like', ProjectGotItVoucherTransaction::CANCELLED_PATTERN)
+            ->when($this->fromDate && $this->toDate, fn ($query) => $query->whereBetween('created_at', [$this->fromDate, $this->toDate]));
     }
 }

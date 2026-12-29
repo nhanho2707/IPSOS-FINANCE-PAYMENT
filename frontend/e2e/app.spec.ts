@@ -114,8 +114,29 @@ test.describe("admin", () => {
         await expect(page.getByRole("heading", { name: "Export transactions" })).toBeVisible();
         await expect(page).toHaveURL(/tab=exports$/);
         const cancelled = page.waitForEvent("download");
-        await page.getByRole("button", { name: "Export cancelled vouchers" }).click();
+        await page.getByRole("button", { name: "Export all cancelled vouchers" }).click();
         expect((await cancelled).suggestedFilename()).toBe("cancelled_vouchers_20261102.xlsx");
+
+        // The cancelled ones of the chosen projects only.
+        const [byDate, byProject] = [page.getByRole("button", { name: "Cancelled only" }).first(), page.getByRole("button", { name: "Cancelled only" }).last()];
+        await expect(byProject).toBeDisabled();
+        await page.getByRole("combobox", { name: "Projects" }).click();
+        await page.getByRole("option", { name: /VN2555/ }).click();
+        await page.keyboard.press("Escape");
+        const projectRequest = page.waitForRequest((request) => request.url().includes("/cancelled-vouchers/export"));
+        const projectFile = page.waitForEvent("download");
+        await byProject.click();
+        expect([...new URL((await projectRequest).url()).searchParams]).toEqual([["project_ids[]", "6"]]);
+        expect((await projectFile).suggestedFilename()).toBe("cancelled_vouchers_by_project.xlsx");
+
+        await page.getByRole("textbox", { name: "Dates" }).click();
+        await page.getByRole("button", { name: "Last month" }).click();
+        const dateRequest = page.waitForRequest((request) => request.url().includes("/cancelled-vouchers/export"));
+        const dateFile = page.waitForEvent("download");
+        await byDate.click();
+        const params = new URL((await dateRequest).url()).searchParams;
+        expect([...params]).toEqual([["from_date", "2026-10-01 00:00:00"], ["to_date", "2026-10-31 23:59:59"]]);
+        expect((await dateFile).suggestedFilename()).toBe("cancelled_vouchers_20261001_to_20261031.xlsx");
         await capture(page, testInfo, "finance-exports", { fullPage: false });
     });
 

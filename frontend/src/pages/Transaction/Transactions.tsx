@@ -46,6 +46,8 @@ interface ProviderAccount {
 
 type FinanceTab = "overview" | "analysis" | "vouchers" | "exports";
 
+type ExportKind = "date" | "dateCancelled" | "project" | "projectCancelled" | "allCancelled";
+
 const TABS: FinanceTab[] = ["overview", "analysis", "vouchers", "exports"];
 
 const OVERVIEW_PERIODS = [30, 90, 365] as const;
@@ -200,14 +202,12 @@ const Transactions = () => {
     const [ fromDate, setFromDate ] = useState<Dayjs | null>(null);
     const [ toDate, setToDate ] = useState<Dayjs | null>(null);
 
-    const [ loadingExport, setLoadingExport ] = useState<boolean>(false);
-    const [ loadingExportByProjects, setLoadingExportByProjects ] = useState<boolean>(false);
 
     const { data } = useMetadata();
 
     const [ selectedProjects, setSelectedProjects ] = useState<ProjectData[]>([]);
 
-    const [ loadingExportCancelled, setLoadingExportCancelled ] = useState<boolean>(false);
+    const [ exporting, setExporting ] = useState<ExportKind | null>(null);
     const [ exportError, setExportError ] = useState<string>("");
 
     const projectParam = Number(searchParams.get("project")) || 0;
@@ -387,83 +387,67 @@ const Transactions = () => {
         return error instanceof Error ? error.message : String(error);
     }
 
-    const handleExport = async () => {
-        if(!fromDate || !toDate) return;
-
-        try{
-            setLoadingExport(true);
-            setExportError("");
-
-            const from_date = fromDate.startOf('day').format('YYYY-MM-DD HH:mm:ss');
-            const to_date = toDate.endOf('day').format('YYYY-MM-DD HH:mm:ss');
-
-            const response = await axios.get(ApiConfig.functions.exportTransactions, {
-                params: {
-                    from_date: from_date,
-                    to_date: to_date
-                },
-                responseType: 'blob',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            });
-
-            saveBlob(response.data, `transactions_${fromDate.format("YYYYMMDD")}_to_${toDate.format("YYYYMMDD")}.xlsx`);
-        }catch(error){
-            console.error("Export failed", error);
-            setExportError(t("finance.export.failed", { error: await getExportErrorMessage(error) }));
-        } finally{
-            setLoadingExport(false);
-        }
-    }
-
-    const handleExportCancelled = async () => {
+    const runExport = async (kind: ExportKind, url: string, params: Record<string, string | number[]>, fileName: string) => {
         try {
-            setLoadingExportCancelled(true);
+            setExporting(kind);
             setExportError("");
 
-            const response = await axios.get(ApiConfig.functions.exportCancelledVouchers, {
+            const response = await axios.get(url, {
+                params,
                 responseType: 'blob',
                 headers: {
                     Authorization: `Bearer ${token}`
                 }
             });
 
-            saveBlob(response.data, `cancelled_vouchers_${dayjs().format("YYYYMMDD")}.xlsx`);
+            saveBlob(response.data, fileName);
         } catch(error) {
             console.error("Export failed", error);
             setExportError(t("finance.export.failed", { error: await getExportErrorMessage(error) }));
         } finally {
-            setLoadingExportCancelled(false);
+            setExporting(null);
         }
     }
 
-    const handleExportExcelByProjects = async () => {
-        try
-        {
-            setLoadingExportByProjects(true);
-            setExportError("");
+    const exportByDate = (cancelledOnly: boolean) => {
+        if (!fromDate || !toDate) return;
 
-            const project_ids = selectedProjects.map((p) => p.id);
-
-            const response = await axios.get(ApiConfig.functions.exportTransactionsByProjecs, {
-                params: {
-                    project_ids: project_ids
-                },
-                responseType: 'blob',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            });
-
-            saveBlob(response.data, "transactions.xlsx");
-        }catch(error){
-            console.error("Export failed", error);
-            setExportError(t("finance.export.failed", { error: await getExportErrorMessage(error) }));
-        } finally{
-            setLoadingExportByProjects(false);
-        }
+        runExport(
+            cancelledOnly ? "dateCancelled" : "date",
+            cancelledOnly ? ApiConfig.functions.exportCancelledVouchers : ApiConfig.functions.exportTransactions,
+            {
+                from_date: fromDate.startOf('day').format('YYYY-MM-DD HH:mm:ss'),
+                to_date: toDate.endOf('day').format('YYYY-MM-DD HH:mm:ss'),
+            },
+            `${cancelledOnly ? "cancelled_vouchers" : "transactions"}_${fromDate.format("YYYYMMDD")}_to_${toDate.format("YYYYMMDD")}.xlsx`,
+        );
     }
+
+    const exportByProject = (cancelledOnly: boolean) => runExport(
+        cancelledOnly ? "projectCancelled" : "project",
+        cancelledOnly ? ApiConfig.functions.exportCancelledVouchers : ApiConfig.functions.exportTransactionsByProjecs,
+        { project_ids: selectedProjects.flatMap((p) => p.id ?? []) },
+        cancelledOnly ? "cancelled_vouchers_by_project.xlsx" : "transactions.xlsx",
+    );
+
+    const exportAllCancelled = () => runExport(
+        "allCancelled", ApiConfig.functions.exportCancelledVouchers, {}, `cancelled_vouchers_${dayjs().format("YYYYMMDD")}.xlsx`,
+    );
+
+    // One export at a time: each one may take the server a while.
+    const exportButton = (kind: ExportKind, label: string, onClick: () => void, ready = true) => (
+        <Button
+            variant="outlined"
+            color="inherit"
+            startIcon={<FileDownloadOutlinedIcon />}
+            loading={exporting === kind}
+            loadingPosition="start"
+            disabled={!ready || exporting !== null}
+            onClick={onClick}
+        >
+            {label}
+        </Button>
+    );
 
     const recentSpend = (channel: "vinnet" | "gotit") => recentSpendByChannel(overview, channel);
     const overviewPeriod = t(`finance.periods.${overviewDays}`);
@@ -595,9 +579,9 @@ const Transactions = () => {
                             </Alert>
                         )}
                         <Grid container spacing={3}>
-                            <Grid size={{ xs: 12, md: 5 }}>
+                            <Grid size={{ xs: 12, md: 6 }}>
                                 <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>{t("finance.export.byDate")}</Typography>
-                                <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start", flexWrap: "wrap" }}>
+                                <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
                                     <DateRangeField
                                         label={t("finance.export.dates")}
                                         from={fromDate}
@@ -607,22 +591,15 @@ const Transactions = () => {
                                             setToDate(to);
                                         }}
                                     />
-                                    <Button
-                                        variant="outlined"
-                                        color="inherit"
-                                        startIcon={<FileDownloadOutlinedIcon />}
-                                        loading={loadingExport}
-                                        loadingPosition="start"
-                                        disabled={!fromDate || !toDate}
-                                        onClick={handleExport}
-                                    >
-                                        {t("finance.export.button")}
-                                    </Button>
+                                    <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                                        {exportButton("date", t("finance.export.button"), () => exportByDate(false), Boolean(fromDate && toDate))}
+                                        {exportButton("dateCancelled", t("finance.export.cancelledOnly"), () => exportByDate(true), Boolean(fromDate && toDate))}
+                                    </Box>
                                 </Box>
                             </Grid>
-                            <Grid size={{ xs: 12, md: 7 }}>
+                            <Grid size={{ xs: 12, md: 6 }}>
                                 <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>{t("finance.export.byProject")}</Typography>
-                                <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
+                                <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
                                     <Autocomplete
                                         multiple
                                         disableCloseOnSelect
@@ -640,35 +617,17 @@ const Transactions = () => {
                                         renderInput={(params) => (
                                             <TextField {...params} size="small" label={t("finance.export.projects")} placeholder={selectedProjects.length ? "" : t("finance.export.chooseProjects")} />
                                         )}
-                                        sx={{ flex: 1, minWidth: 0 }}
                                     />
-                                    <Button
-                                        variant="outlined"
-                                        color="inherit"
-                                        startIcon={<FileDownloadOutlinedIcon />}
-                                        loading={loadingExportByProjects}
-                                        loadingPosition="start"
-                                        disabled={selectedProjects.length === 0}
-                                        onClick={handleExportExcelByProjects}
-                                        sx={{ flexShrink: 0 }}
-                                    >
-                                        {t("finance.export.button")}
-                                    </Button>
+                                    <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                                        {exportButton("project", t("finance.export.button"), () => exportByProject(false), selectedProjects.length > 0)}
+                                        {exportButton("projectCancelled", t("finance.export.cancelledOnly"), () => exportByProject(true), selectedProjects.length > 0)}
+                                    </Box>
                                 </Box>
                             </Grid>
                             <Grid size={12}>
                                 <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("finance.export.cancelled")}</Typography>
                                 <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>{t("finance.export.cancelledHint")}</Typography>
-                                <Button
-                                    variant="outlined"
-                                    color="inherit"
-                                    startIcon={<FileDownloadOutlinedIcon />}
-                                    loading={loadingExportCancelled}
-                                    loadingPosition="start"
-                                    onClick={handleExportCancelled}
-                                >
-                                    {t("finance.export.cancelledButton")}
-                                </Button>
+                                {exportButton("allCancelled", t("finance.export.cancelledButton"), exportAllCancelled)}
                             </Grid>
                         </Grid>
                     </SectionCard>

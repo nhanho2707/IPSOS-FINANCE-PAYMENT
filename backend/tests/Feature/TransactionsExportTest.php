@@ -6,12 +6,14 @@ use App\Exports\CancelledVouchersExport;
 use App\Exports\StreamedXlsxExport;
 use App\Exports\TransactionsByProjectsExport;
 use App\Exports\TransactionsExport;
+use App\Http\Requests\ExportCancelledVouchersRequest;
 use App\Services\VinnetService;
 use App\Services\XlsxStreamWriter;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -48,6 +50,18 @@ class TransactionsExportTest extends TestCase
             'interview_start' => null,
             'interview_end' => null,
         ], $overrides);
+    }
+
+    public function test_cancelled_vouchers_are_chosen_by_period_or_by_project(): void
+    {
+        $passes = fn (array $data) => Validator::make($data, array_diff_key((new ExportCancelledVouchersRequest())->rules(), ['project_ids.*' => 1]))->passes();
+
+        $this->assertTrue($passes([]));
+        $this->assertTrue($passes(['from_date' => '2026-10-01 00:00:00', 'to_date' => '2026-10-31 23:59:59']));
+        $this->assertTrue($passes(['project_ids' => [1]]));
+        $this->assertFalse($passes(['from_date' => '2026-10-01']));
+        $this->assertFalse($passes(['from_date' => '2026-10-31', 'to_date' => '2026-10-01']));
+        $this->assertFalse($passes(['project_ids' => [1], 'from_date' => '2026-10-01', 'to_date' => '2026-10-31']));
     }
 
     public function test_rows_with_missing_phone_or_service_code_do_not_break_the_export(): void
@@ -319,8 +333,13 @@ class TransactionsExportTest extends TestCase
         // The cancelled vouchers on their own, also the ones bought outside the period above.
         $respondent(9, 'gotit');
         $gotit(9, 'Voucher được cancelled by GotIt ngày 23/10/2026', '2025-03-01 10:00:00');
-        $cancelled = new CancelledVouchersExport('finance', new VinnetService());
+        $cancelled = new CancelledVouchersExport(null, null, 'finance', new VinnetService());
         $this->assertSame(['G3', 'G7', 'G8', 'G9'], $cancelled->query()->pluck('transaction_id')->all());
         $this->assertSame($export->headings(), $cancelled->headings());
+
+        // For a period: the cancelled rows of the export by date, no others.
+        $ofPeriod = (new CancelledVouchersExport('2026-10-01 00:00:00', '2026-10-31 23:59:59', 'finance', new VinnetService()))->query()->get();
+        $this->assertEquals($rows->filter(fn ($row) => str_contains($row->status, 'cancelled'))->values()->all(), $ofPeriod->all());
+        $this->assertCount(3, $ofPeriod);
     }
 }

@@ -50,8 +50,9 @@
         "button": "Export",
         "failed": "Export failed: {{error}}",
         "cancelled": "Vouchers cancelled by GotIt",
-        "cancelledHint": "All of them, whenever the gift was sent. Same columns as the file by date, so rows can be matched by order code (MÃ ĐƠN HÀNG).",
-        "cancelledButton": "Export cancelled vouchers"
+        "cancelledHint": "All of them, whenever the gift was sent, with the columns of the file by date. For one period or some projects, use \"Cancelled only\" above: it has the columns of that file.",
+        "cancelledButton": "Export all cancelled vouchers",
+        "cancelledOnly": "Cancelled only"
     },
     "deposit": {
         "title": "Add GotIt deposit",

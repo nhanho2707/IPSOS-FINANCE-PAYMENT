@@ -50,8 +50,9 @@
         "button": "Xuất",
         "failed": "Xuất file không thành công: {{error}}",
         "cancelled": "Voucher bị GotIt huỷ",
-        "cancelledHint": "Gồm tất cả voucher bị huỷ, bất kể ngày tặng quà. Cùng cột với file theo ngày, nên dò được theo cột MÃ ĐƠN HÀNG.",
-        "cancelledButton": "Xuất voucher bị huỷ"
+        "cancelledHint": "Gồm tất cả voucher bị huỷ, bất kể ngày tặng quà, cùng cột với file theo ngày. Cần theo khoảng ngày hoặc dự án thì bấm \"Chỉ voucher huỷ\" ở trên, file có đúng các cột của phần đó.",
+        "cancelledButton": "Xuất tất cả voucher bị huỷ",
+        "cancelledOnly": "Chỉ voucher huỷ"
     },
     "deposit": {
         "title": "Nạp tiền vào GotIt",

@@ -9,7 +9,7 @@ Internal tool for IPSOS Vietnam to manage field research projects and incentive 
 - **MiniCATI** — phone survey respondent batches
 - **TechcombankPanel** — panel analytics dashboard
 - **TradeUnion** — recipient list email campaigns
-- **Custom Voucher** — custom voucher assignment
+- **Custom Voucher** — vouchers from a stock of codes in the database (Highlands, spring 2026); switched off
 
 ## Stack
 
@@ -226,6 +226,7 @@ const [actionState, setActionState] = useState<ActionState>({
 
 ### Respondent-facing endpoints
 - The gift routes (`/project-management/vinnet/*`, `/gotit/*`, `/project/*`) have no login; the respondent token is the credential. Looking a gift up again (`check-transaction`) needs the token of the respondent who owns that transaction (`ProjectRespondentTokenService::respondentForTransactionLookup`). The token of a gift sent from the Gifts page is refused there: the page lists it for every row, so it would give all vouchers away past `VoucherQrAccess`.
+- The `custom-voucher/*` routes are switched off by the `CampaignEnded` middleware: anybody who knew an interviewer code and a batch id could empty the stock with made-up phone numbers. Before another campaign uses them, `authenticate-token` has to check that the request comes from the survey script. Pages, code and data were kept.
 - Sending a gift holds one per-respondent lock for both providers (`ProjectRespondent::giftLock()`), so a double click cannot buy twice. A respondent whose gift already went out through one provider is refused by the other (`deliveredGiftChannel()`, `status_code` 502, which the survey scripts treat as "gift already recorded"), so re-opening an interview neither buys a second gift nor changes the recorded channel. A refusal sent after the gift was delivered is not recorded either (same code).
 - The transactions list and the date export take the provider of each row from the transaction itself (`CASE WHEN pvt.id IS NULL ...`), not from `project_respondents.channel`, which says `other` after a refusal. `php artisan gifts:fix-channels` reports (and with `--apply` corrects) respondents whose channel or refused status contradicts the gift they were delivered.
 - Telescope stores whole requests and answers, and with `APP_ENV=local` anyone can read them at `/telescope`. `TelescopeRedactor` hides links, codes, tokens and passwords by their key; add the key of any new secret field there. Keep `TELESCOPE_ENABLED=false` in production.

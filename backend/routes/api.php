@@ -31,6 +31,7 @@ use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\OperationsTemplateController;
 use App\Http\Controllers\SilverBulletController;
 use App\Http\Controllers\VoucherQrViewController;
+use App\Http\Middleware\CampaignEnded;
 
 // ══════════════════════════════════════════════════════════
 //  PUBLIC ROUTES
@@ -226,7 +227,10 @@ Route::prefix('techcombank-panel')->group(function () {
 //  CUSTOM VOUCHER
 // ══════════════════════════════════════════════════════════
 
-Route::prefix('custom-voucher')->group(function () {
+// Switched off: the Highlands campaign is over. Do not just take CampaignEnded away for the next one, because
+// authenticate-token gives a voucher to anybody who knows an interviewer code and a batch id. It first has to check
+// that the request really comes from the survey script.
+Route::prefix('custom-voucher')->middleware(CampaignEnded::class)->group(function () {
     Route::post('/authenticate-token', [CustomVouchersController::class, 'authenticateToken']);
     Route::post('/assign', [CustomVouchersController::class, 'assignVoucher']);
     Route::post('/search-link', [CustomVouchersController::class, 'searchLink']);

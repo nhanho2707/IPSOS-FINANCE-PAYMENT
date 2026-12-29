@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\CampaignEnded;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -54,8 +55,28 @@ class CustomVoucherAssignTest extends TestCase
         ]);
     }
 
+    public function test_nothing_is_given_out_since_the_campaign_ended(): void
+    {
+        $stock = DB::table('custom_vouchers')->get()->all();
+
+        $calls = [
+            'authenticate-token' => ['employee_id' => 'HN001', 'phone_number' => '0901111111', 'batch_id' => 'B1', 'link' => 'https://survey.example.com/?a=1', 'data' => ['a' => 'b']],
+            'assign' => ['token' => 'token-a'],
+            'search-link' => ['employee_id' => 'HN001', 'phone_number' => '0903412887'],
+        ];
+        foreach ($calls as $action => $data) {
+            $this->postJson("/api/custom-voucher/{$action}", $data)
+                ->assertOk()
+                ->assertExactJson(['status_code' => 400, 'error' => 'Chương trình tặng voucher đã kết thúc.']);
+        }
+
+        $this->assertEquals($stock, DB::table('custom_vouchers')->get()->all());
+        $this->assertSame(3, DB::table('custom_vouchers_token')->count());
+    }
+
     public function test_each_token_gets_its_own_voucher_and_keeps_it(): void
     {
+        $this->withoutMiddleware(CampaignEnded::class);
         $first = $this->assign('token-a');
         $again = $this->assign('token-a');
         $other = $this->assign('token-b');
@@ -71,6 +92,7 @@ class CustomVoucherAssignTest extends TestCase
 
     public function test_a_token_after_the_last_voucher_is_told_they_ran_out(): void
     {
+        $this->withoutMiddleware(CampaignEnded::class);
         $this->assign('token-a');
         $this->assign('token-b');
 

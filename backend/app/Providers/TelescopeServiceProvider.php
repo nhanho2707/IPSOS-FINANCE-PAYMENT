@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\TelescopeRedactor;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Telescope\IncomingEntry;
 use Laravel\Telescope\Telescope;
@@ -18,6 +19,8 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
         $this->hideSensitiveRequestDetails();
 
         Telescope::filter(function (IncomingEntry $entry) {
+            // Also with APP_ENV=local, where hideSensitiveRequestDetails() does nothing.
+            app(TelescopeRedactor::class)->redact($entry);
 
             // luôn show lỗi quan trọng
             if (

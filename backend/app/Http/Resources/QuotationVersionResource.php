@@ -2,52 +2,19 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Quotation;
+use App\Models\QuotationFeedback;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class QuotationVersionResource extends JsonResource
 {
+    public const RELATIONS = ['creator', 'submittor', 'fmConfirmer', 'approver', 'feedbackEntries'];
+
     /**
-     * Transform the resource into an array.
-     *
      * @return array<string, mixed>
      */
-    private function normalizeFeedbacks(array $feedbacks): array
-    {
-        $normalized = [];
-        foreach ($feedbacks as $section => $value) {
-            $normalized[$section] = $this->normalizeThread($value);
-        }
-        return $normalized;
-    }
-
-    private function normalizeThread(array $thread): array
-    {
-        if (array_is_list($thread)) {
-            return $thread;
-        }
-
-        $result = [];
-
-        if (isset($thread['content'])) {
-            $result[] = [
-                'type'       => 'feedback',
-                'content'    => $thread['content'],
-                'user_id'    => $thread['user_id'] ?? 0,
-                'user_name'  => $thread['user_name'] ?? '',
-                'created_at' => $thread['updated_at'] ?? now()->toIso8601String(),
-            ];
-        }
-
-        $numericKeys = array_filter(array_keys($thread), 'is_int');
-        sort($numericKeys);
-        foreach ($numericKeys as $key) {
-            $result[] = $thread[$key];
-        }
-
-        return $result;
-    }
-
     public function toArray(Request $request): array
     {
         return [
@@ -55,25 +22,38 @@ class QuotationVersionResource extends JsonResource
             'version' => $this->version,
             'status' => $this->status,
             'quotation_data' => $this->data,
-            'feedbacks' => $this->normalizeFeedbacks($this->feedbacks ?? []),
-            'created_user' => [
-                'id' => $this->creator->id,
-                'name' => $this->creator->name,
-                'email' => $this->creator->email
-            ],
+            'feedbacks' => (object) $this->feedbackEntries
+                ->groupBy('section')
+                ->map(fn ($thread) => $thread->map(fn (QuotationFeedback $entry) => $this->entry($entry))->values())
+                ->all(),
+            // The creator needs someone else to approve; the page uses this to explain it before a click is refused.
+            'created_by_me' => $this->created_user_id === $request->user()?->id,
+            'operations_locked' => $this->status === Quotation::STATUS_APPROVED,
+            'created_user' => $this->person($this->creator),
             'created_at' => $this->created_at,
-            'fm_confirmed_user' => $this->fmConfirmer ? [
-                'id'    => $this->fmConfirmer->id,
-                'name'  => $this->fmConfirmer->name,
-                'email' => $this->fmConfirmer->email,
-            ] : null,
+            'submitted_user' => $this->person($this->submittor),
+            'submitted_at' => $this->submitted_at,
+            'fm_confirmed_user' => $this->person($this->fmConfirmer),
             'fm_confirmed_at' => $this->fm_confirmed_at,
-            'approved_user' => $this->approver ? [
-                'id' => $this->approver->id,
-                'name' => $this->approver->name,
-                'email' => $this->approver->email
-            ] : null,
-            'approved_at' => $this->approved_at
+            'approved_user' => $this->person($this->approver),
+            'approved_at' => $this->approved_at,
         ];
+    }
+
+    private function entry(QuotationFeedback $entry): array
+    {
+        return [
+            'id' => $entry->id,
+            'type' => $entry->type,
+            'content' => $entry->content,
+            'user_id' => $entry->user_id,
+            'user_name' => $entry->user_name ?? '',
+            'created_at' => $entry->created_at?->toIso8601String(),
+        ] + ($entry->type === QuotationFeedback::TYPE_RESPONSE ? ['status' => $entry->status] : []);
+    }
+
+    private function person(?User $user): ?array
+    {
+        return $user ? ['id' => $user->id, 'name' => $user->name, 'email' => $user->email] : null;
     }
 }

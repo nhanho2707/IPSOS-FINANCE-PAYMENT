@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProjectGotItVoucherTransaction extends Model
 {
@@ -21,6 +23,11 @@ class ProjectGotItVoucherTransaction extends Model
     const STATUS_ORDER_LIMIT_EXCEEDED = 'Giới hạn đơn hàng đã hết.';
     const STATUS_OPT_INCORRECT = 'OPT không hợp lệ.';
     const STATUS_QUANTITY_INCORRECT = 'Quantity không hợp lệ.';
+
+    // Followed by the date. Older ones were typed by hand in the database, so only the part without accents is
+    // matched: the same Vietnamese letters typed on another keyboard are different characters to LIKE.
+    const STATUS_CANCELLED_PREFIX = 'Voucher được cancelled by GotIt ngày ';
+    const CANCELLED_PATTERN = '%cancelled by GotIt%';
 
     const STATUS_TRANSACTION_FAILED = 'Giao dịch được thực hiện không qua quá trình phỏng vấn.';
     const STATUS_TRANSACTION_TEST = 'Giao dịch test đang được thực hiện';
@@ -48,8 +55,36 @@ class ProjectGotItVoucherTransaction extends Model
         'voucher_price_id',
         'voucher_value',
         'voucher_status',
-        'invoice_date'
+        'invoice_date',
+        'cancelled_on',
+        'cancelled_by',
+        'cancel_note',
     ];
+
+    protected $casts = [
+        'cancelled_on' => 'date:Y-m-d',
+    ];
+
+    public function scopeSuccessful(Builder $query): Builder
+    {
+        return $query->where('voucher_status', self::STATUS_VOUCHER_SUCCESS);
+    }
+
+    public function scopeCancelled(Builder $query): Builder
+    {
+        return $query->where('voucher_status', 'like', self::CANCELLED_PATTERN);
+    }
+
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
+    }
+
+    // A gift made up of several vouchers has one link for the whole group.
+    public function giftLink(): ?string
+    {
+        return $this->voucher_link_group ?? $this->voucher_link;
+    }
 
     public function respondent()
     {

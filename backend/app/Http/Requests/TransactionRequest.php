@@ -28,6 +28,8 @@ class TransactionRequest extends FormRequest
             'service_code' => 'required|string|max:10',
             'provider' => 'required|string|in:vinnet,gotit',
             'delivery_method' => 'required|string|in:qr,sms,email',
+            // Only for delivery by email; imported respondents already have an address.
+            'email' => 'nullable|string|email|max:255',
             'mode' => 'nullable|string|in:online,offline'
         ];
     }
@@ -48,7 +50,7 @@ class TransactionRequest extends FormRequest
 
             'delivery_method.required' => 'Delivery Method is required.',
             'delivery_method.string' => 'Delivery Method must be a string.',
-            'delivery_method.in' => 'The Delivery Method must be one of the following: qr, sms.'
+            'delivery_method.in' => 'The Delivery Method must be one of the following: qr, sms, email.'
         ];
     }
 }

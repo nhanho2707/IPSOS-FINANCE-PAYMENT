@@ -124,6 +124,19 @@ class ProjectCloneTest extends TestCase
             $table->timestamp('fm_confirmed_at')->nullable();
             $table->timestamps();
         });
+        Schema::create('quotation_events', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('project_id');
+            $table->foreignId('quotation_id')->nullable();
+            $table->integer('version');
+            $table->string('action');
+            $table->string('from_status')->nullable();
+            $table->string('to_status')->nullable();
+            $table->foreignId('user_id')->nullable();
+            $table->text('note')->nullable();
+            $table->json('data')->nullable();
+            $table->timestamp('created_at')->nullable();
+        });
         Schema::create('project_respondents', function (Blueprint $table) {
             $table->id();
             $table->foreignId('project_id');

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Models\ProjectType;
+use App\Models\Quotation;
 use App\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -56,14 +57,13 @@ class ProjectCloneService
                 ? $source->quotations()->orderByDesc('version')->first()
                 : null;
 
-            $project->quotations()->create([
-                'data' => $latestQuotation
+            Quotation::startVersion(
+                $project,
+                $latestQuotation
                     ? $this->rewriteQuotationData($latestQuotation->data ?? [], $project, $options)
                     : $this->defaultQuotationData($source, $project, $options),
-                'version' => 1,
-                'status' => 'draft',
-                'created_user_id' => $user->id,
-            ]);
+                $user->id
+            );
 
             return $project->fresh(['projectDetails.createdBy', 'projectTypes', 'teams', 'projectProvinces', 'projectPermissions']);
         });

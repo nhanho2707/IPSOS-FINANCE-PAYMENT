@@ -16,6 +16,13 @@ class XlsxStreamWriter
 
     private const MAX_CELL_LENGTH = 32767;
 
+    // Columns written as text in every export, whatever their values look like: a Symphony number is a code.
+    private const TEXT_HEADINGS = ['symphony'];
+
+    private const STYLE_DEFAULT = 0;
+    private const STYLE_HEADING = 1;
+    private const STYLE_TEXT = 2;
+
     private array $columnLetters = [];
 
     public function write(string $path, array $headings, iterable $rows): void
@@ -34,14 +41,18 @@ class XlsxStreamWriter
                 . '<sheetData>');
 
             $rowNumber = 1;
+            $textColumns = array_keys(array_filter(
+                array_values($headings),
+                fn ($heading) => in_array(strtolower(trim((string) $heading)), self::TEXT_HEADINGS, true)
+            ));
 
-            fwrite($sheet, $this->rowXml($rowNumber++, $headings, 1));
+            fwrite($sheet, $this->rowXml($rowNumber++, $headings, self::STYLE_HEADING));
 
             foreach ($rows as $row) {
-                fwrite($sheet, $this->rowXml($rowNumber++, $row, 0));
+                fwrite($sheet, $this->rowXml($rowNumber++, $row, self::STYLE_DEFAULT, $textColumns));
             }
 
-            fwrite($sheet, '</sheetData></worksheet>');
+            fwrite($sheet, '</sheetData>' . $this->ignoredErrorsXml($textColumns, $rowNumber - 1) . '</worksheet>');
         } finally {
             fclose($sheet);
         }
@@ -65,12 +76,28 @@ class XlsxStreamWriter
         }
     }
 
-    private function rowXml(int $rowNumber, array $values, int $styleIndex): string
+    // Without this Excel marks every code in a text column with a green "number stored as text" triangle.
+    private function ignoredErrorsXml(array $textColumns, int $lastRow): string
+    {
+        if (!$textColumns) {
+            return '';
+        }
+
+        $ranges = array_map(fn (int $index) => $this->columnLetter($index) . '1:' . $this->columnLetter($index) . $lastRow, $textColumns);
+
+        return '<ignoredErrors><ignoredError sqref="' . implode(' ', $ranges) . '" numberStoredAsText="1"/></ignoredErrors>';
+    }
+
+    private function rowXml(int $rowNumber, array $values, int $styleIndex, array $textColumns = []): string
     {
         $xml = '<row r="' . $rowNumber . '">';
 
         foreach (array_values($values) as $columnIndex => $value) {
-            $xml .= $this->cellXml($this->columnLetter($columnIndex) . $rowNumber, $value, $styleIndex);
+            $xml .= $this->cellXml(
+                $this->columnLetter($columnIndex) . $rowNumber,
+                $value,
+                in_array($columnIndex, $textColumns, true) ? self::STYLE_TEXT : $styleIndex
+            );
         }
 
         return $xml . '</row>';
@@ -84,7 +111,7 @@ class XlsxStreamWriter
 
         $style = $styleIndex > 0 ? ' s="' . $styleIndex . '"' : '';
 
-        if ($this->isNumeric($value)) {
+        if ($styleIndex !== self::STYLE_TEXT && $this->isNumeric($value)) {
             return '<c r="' . $reference . '"' . $style . '><v>' . $value . '</v></c>';
         }
 
@@ -189,7 +216,9 @@ class XlsxStreamWriter
             . '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
             . '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
             . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            . '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+            . '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+            // 49 is Excel's built-in "Text" format, so the cell stays text when someone edits it.
+            . '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'
             . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
             . '</styleSheet>';
     }

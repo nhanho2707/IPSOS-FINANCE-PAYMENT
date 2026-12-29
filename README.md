@@ -193,8 +193,8 @@ Content-Type: application/json
 | `/account-management/accounts` | Quản lý tài khoản |
 | `/mini-cati/login` | Đăng nhập Mini CATI |
 | `/mini-cati` | Màn hình Mini CATI |
-| `/custom-voucher/:token` | Gán custom voucher |
-| `/search-link` | Tra cứu custom voucher |
+| `/custom-voucher/:token` | Gán custom voucher (đã tắt) |
+| `/search-link` | Tra cứu custom voucher (đã tắt) |
 
 ## Database
 

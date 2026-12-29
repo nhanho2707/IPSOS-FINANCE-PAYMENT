@@ -2,23 +2,22 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
-use App\Services\TemplateParserService;
+use App\Http\Requests\QuotationTemplateRequest;
 use App\Models\Project;
+use App\Services\QuotationTemplateService;
+use App\Services\QuotationWorkflow;
+use Illuminate\Http\JsonResponse;
 
 class QuotationTemplateController extends Controller
 {
-    public function parse(Request $request, $projectId, TemplateParserService $parser)
+    public function parse(QuotationTemplateRequest $request, int $projectId, QuotationTemplateService $template, QuotationWorkflow $workflow): JsonResponse
     {
-        $project = Project::findOrFail($projectId);
+        $versionId = $request->validated('version_id');
 
-        $projectType = $request->query('project_type')
-            ?? $project->projectTypes()->pluck('name')->implode(',');
-
-        $filePath = storage_path('schema/quotation_template.xlsx');
-
-        $schema = $parser->parse($filePath, $projectType);
+        // Changing the project type while editing asks for that type's form; anything else shows the version's own.
+        $schema = $versionId
+            ? $template->forVersion($workflow->find($projectId, (int) $versionId))
+            : $template->forProject(Project::findOrFail($projectId), $request->validated('project_type'));
 
         return response()->json($schema);
     }

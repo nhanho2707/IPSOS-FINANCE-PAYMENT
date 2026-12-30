@@ -118,6 +118,84 @@ class QuotationWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_a_code_changed_in_the_settings_reaches_every_version(): void
+    {
+        $this->migrate();
+        $approved = $this->draft(status: 'approved');
+        $confirmed = $this->draft(status: 'fm_confirmed');
+        // Still as it was created from the project, with the values at the top level.
+        $fresh = $this->as(self::CREATOR)->postJson('/api/project-management/projects/1/quotation', ['data' => []])->assertOk()->json('quotation.id');
+
+        $settings = fn (array $info) => $this->as(self::ADMIN)->putJson('/api/project-management/projects/1/update-info', $info + ['project_name' => 'OLD NAME', 'symphony' => '26-01']);
+        $settings(['internal_code' => '2026-0412'])->assertOk()->assertJsonPath('data.internal_code', '2026-0412');
+
+        $versions = collect($this->getJson($this->url('versions'))->assertOk()->json('versions'))->keyBy('id');
+        $this->assertSame('2026-0412', $versions[$approved]['quotation_data']['project_information']['internal_code']);
+        $this->assertSame('2026-0412', $versions[$confirmed]['quotation_data']['project_information']['internal_code']);
+        $this->assertSame('2026-0412', $versions[$fresh]['quotation_data']['internal_code']);
+        $this->assertSame('Brand health', $versions[$confirmed]['quotation_data']['project_information']['project_name']);
+        // What was approved stays on record.
+        $this->assertSame('VN2604', json_decode(DB::table('quotations')->where('id', $approved)->value('data'), true)['project_information']['internal_code']);
+
+        $events = DB::table('quotation_events')->where('action', 'code_changed')->orderBy('quotation_id')->get();
+        $this->assertSame([$confirmed, $fresh], $events->pluck('quotation_id')->map(fn ($id) => (int) $id)->all());
+        $this->assertSame(['from' => 'VN2604', 'to' => '2026-0412'], json_decode($events[0]->data, true));
+        $this->assertSame(0, DB::table('notifications')->count());
+
+        // Neither approving a version nor copying an old one brings the old code back.
+        $copy = $this->as(self::CREATOR)->postJson($this->url("{$approved}/clone"))->assertOk()->json('data.quotation_data');
+        $this->assertSame('2026-0412', $copy['project_information']['internal_code']);
+        $this->as(self::COLLEAGUE)->step($confirmed, 'approve')->assertOk();
+        $this->assertSame('2026-0412', DB::table('projects')->where('id', 1)->value('internal_code'));
+    }
+
+    public function test_a_name_changed_in_the_settings_reaches_every_version_and_survives_the_approval(): void
+    {
+        $this->migrate();
+        $approved = $this->draft(status: 'approved');
+        $confirmed = $this->draft(status: 'fm_confirmed');
+        $fresh = $this->as(self::CREATOR)->postJson('/api/project-management/projects/1/quotation', ['data' => []])->assertOk()->json('quotation.id');
+
+        $this->as(self::ADMIN)->putJson('/api/project-management/projects/1/update-info', ['internal_code' => 'VN2604', 'project_name' => 'Khảo sát Sữa', 'symphony' => null])->assertOk();
+
+        $versions = collect($this->getJson($this->url('versions'))->assertOk()->json('versions'))->keyBy('id');
+        $this->assertSame('Khảo sát Sữa', $versions[$approved]['quotation_data']['project_information']['project_name']);
+        $this->assertSame('Khảo sát Sữa', $versions[$confirmed]['quotation_data']['project_information']['project_name']);
+        $this->assertSame('Khảo sát Sữa', $versions[$fresh]['quotation_data']['project_name']);
+        $this->assertSame('Brand health', json_decode(DB::table('quotations')->where('id', $approved)->value('data'), true)['project_information']['project_name']);
+
+        $events = DB::table('quotation_events')->whereIn('action', ['code_changed', 'name_changed'])->orderBy('quotation_id')->get();
+        $this->assertSame(['name_changed', 'name_changed'], $events->pluck('action')->all());
+        $this->assertSame(['from' => 'Brand health', 'to' => 'Khảo sát Sữa'], json_decode($events[0]->data, true));
+
+        $copy = $this->as(self::CREATOR)->postJson($this->url("{$approved}/clone"))->assertOk()->json('data.quotation_data');
+        $this->assertSame('Khảo sát Sữa', $copy['project_information']['project_name']);
+        $this->as(self::COLLEAGUE)->step($confirmed, 'approve')->assertOk();
+        $this->assertSame('Khảo sát Sữa', DB::table('projects')->where('id', 1)->value('project_name'));
+    }
+
+    public function test_settings_leave_a_new_code_in_a_draft_alone_until_the_code_is_changed_there(): void
+    {
+        $this->migrate();
+        $id = $this->draft();
+        $data = $this->filled();
+        $data['project_information']['internal_code'] = '2026-0500';
+        $this->as(self::CREATOR)->putJson($this->url("{$id}/update"), ['data' => $data])->assertOk();
+        $code = fn () => json_decode(DB::table('quotations')->where('id', $id)->value('data'), true)['project_information']['internal_code'];
+        $settings = fn (string $code, string $name = 'OLD NAME') => $this->as(self::ADMIN)
+            ->putJson('/api/project-management/projects/1/update-info', ['internal_code' => $code, 'project_name' => $name, 'symphony' => '26-02']);
+
+        $settings('VN2604')->assertOk();
+        $this->assertSame('2026-0500', $code());
+
+        $settings('VN2605', 'OTHER PROJECT')->assertUnprocessable()->assertJsonPath('message', 'Project Name and Internal Code already exist.');
+        $this->assertSame(['2026-0500', 'VN2604'], [$code(), DB::table('projects')->where('id', 1)->value('internal_code')]);
+
+        $settings('2026-0600')->assertOk();
+        $this->assertSame('2026-0600', $code());
+        $this->as(self::OUTSIDER)->putJson('/api/project-management/projects/1/update-info', ['internal_code' => 'X', 'project_name' => 'X'])->assertForbidden();
+    }
+
     public function test_a_code_and_name_used_by_another_project_are_refused(): void
     {
         $this->migrate();
@@ -535,7 +613,7 @@ class QuotationWorkflowTest extends TestCase
             'users' => fn (Blueprint $t) => [$t->string('name'), $t->string('email'), $t->string('password'), $t->boolean('is_active')->default(true)],
             'user_details' => fn (Blueprint $t) => [$t->foreignId('user_id'), $t->foreignId('role_id')],
             'projects' => fn (Blueprint $t) => [$t->string('internal_code'), $t->string('project_name'), $t->boolean('disabled')->default(false)],
-            'project_details' => fn (Blueprint $t) => [$t->foreignId('project_id'), $t->string('platform')->nullable(), $t->text('project_objectives')->nullable(), $t->date('planned_field_start')->nullable(), $t->date('planned_field_end')->nullable(), $t->foreignId('created_user_id')->nullable()],
+            'project_details' => fn (Blueprint $t) => [$t->foreignId('project_id'), $t->string('platform')->nullable(), $t->text('project_objectives')->nullable(), $t->string('symphony')->nullable(), $t->date('planned_field_start')->nullable(), $t->date('planned_field_end')->nullable(), $t->foreignId('created_user_id')->nullable()],
             'project_permissions' => fn (Blueprint $t) => [$t->foreignId('project_id'), $t->foreignId('user_id')],
             'project_types' => fn (Blueprint $t) => [$t->string('name')],
             'project_project_types' => fn (Blueprint $t) => [$t->foreignId('project_id'), $t->foreignId('project_type_id')],

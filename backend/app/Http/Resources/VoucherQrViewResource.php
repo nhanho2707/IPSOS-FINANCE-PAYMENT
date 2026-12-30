@@ -16,7 +16,6 @@ class VoucherQrViewResource extends JsonResource
             'id' => $this->id,
             'opened_by' => $this->user?->name,
             'opened_at' => $this->created_at?->toIso8601String(),
-            'ip_address' => $this->ip_address,
             'result' => $this->result,
             'reason' => $this->reason,
             // In the list over several vouchers; next to a voucher it is clear which one is meant.

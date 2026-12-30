@@ -87,6 +87,7 @@ class ProjectRespondentController extends Controller
                     'total' => $projectRespondents->total(),
                     'last_page' => $projectRespondents->lastPage(),
                     'status_counts' => $statusCounts,
+                    'qr_enabled' => config('voucher_qr.enabled'),
                 ]
             ]);
         } 

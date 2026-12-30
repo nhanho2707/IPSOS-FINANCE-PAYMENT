@@ -22,7 +22,7 @@ class VoucherQrAccessTest extends TestCase
     {
         parent::setUp();
 
-        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:', 'voucher_qr.per_10_minutes' => 3, 'voucher_qr.per_day' => 5]);
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:', 'voucher_qr.enabled' => true, 'voucher_qr.per_10_minutes' => 3, 'voucher_qr.per_day' => 5]);
         DB::purge('sqlite');
 
         $tables = [
@@ -75,9 +75,9 @@ class VoucherQrAccessTest extends TestCase
         $this->assertStringStartsWith('data:image/png;base64,', $data['qr_code']);
 
         $row = DB::table('voucher_qr_views')->sole();
-        $this->assertSame([1, 1, 'shown', null, '127.0.0.1', '2026-12-29 09:00:00'], [$row->voucher_transaction_id, $row->user_id, $row->result, $row->reason, $row->ip_address, $row->created_at]);
+        $this->assertSame([1, 1, 'shown', null, '2026-12-29 09:00:00'], [$row->voucher_transaction_id, $row->user_id, $row->result, $row->reason, $row->created_at]);
         $this->assertStringNotContainsString('SECRET', json_encode($row));
-        Log::shouldHaveReceived('info')->once()->withArgs(fn ($message, $context) => $context['ip'] === '127.0.0.1' && !str_contains($message . json_encode($context), 'SECRET'));
+        Log::shouldHaveReceived('info')->once()->withArgs(fn ($message, $context) => $context['user_id'] === 1 && !str_contains($message . json_encode($context), 'SECRET'));
 
         // The voucher cannot be deleted from under its history.
         try {
@@ -234,7 +234,7 @@ class VoucherQrAccessTest extends TestCase
         $this->assertSame(['Nhan Ho VN2605 R9 G9 blocked', 'Nhan Ho VN2605 R8 G8 shown', 'Nhan Ho VN2604 R1 G1 shown'], $short($list('user_id=1')));
         $this->assertSame([4, 2], [$list('per_page=2')->json('meta.total'), count($list('per_page=2')->json('data'))]);
         $row = $list('user_id=2')->json('data.0');
-        $this->assertSame(['Gửi lại', 100000, '127.0.0.1'], [$row['reason'], $row['amount'], $row['ip_address']]);
+        $this->assertSame(['Gửi lại', 100000], [$row['reason'], $row['amount']]);
         $this->assertStringNotContainsString('SECRET', $list('')->content());
 
         $this->as(3);

@@ -38,7 +38,7 @@ type PageTab = "general" | "operations" | "cost";
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const Quotation: React.FC = () => {
-    const { projectId, refreshProject } = useProjectContext();
+    const { projectId, project, refreshProject } = useProjectContext();
     const [ searchParams ] = useSearchParams();
     const { user } = useAuth();
     const { showToast } = useToast();
@@ -384,6 +384,16 @@ const Quotation: React.FC = () => {
     const previous = compared && { version: compared.version, values: placeProjectValues(sections, compared.quotation_data) };
     const changeCount = previous ? sections.reduce((sum, section) => sum + countChanges(section, values, previous.values), 0) : 0;
 
+    // Settings and the open versions share the code and the name; a version can still carry others until it is approved.
+    const identityOf = (field: string) => String(asRecord(baseline.project_information)[field] ?? baseline[field] ?? "").trim();
+    const code = identityOf("internal_code");
+    // The project gets the name in capitals; one that differs in nothing else is the same name.
+    const name = identityOf("project_name").toUpperCase();
+    const differences = selectedVersion.status === "approved" || !project ? [] : [
+        code && project.internal_code && code !== project.internal_code && t("quotation.document.otherCode", { code, projectCode: project.internal_code }),
+        name && project.project_name && name !== project.project_name.trim().toUpperCase() && t("quotation.document.otherName", { name, projectName: project.project_name }),
+    ].filter(Boolean);
+
     const missingCount = isDraftStatus ? sections.reduce((sum, section) => sum + missingFields(section, values).length, 0) : 0;
     const requiredCount = sections.reduce((sum, section) => sum + countRequired(section, values), 0);
     const pendingCount = countPendingThreads(feedbacks);
@@ -512,6 +522,11 @@ const Quotation: React.FC = () => {
                     </Box>
 
                     <Box sx={{ minWidth: 0 }}>
+                        {differences.length > 0 && (
+                            <Alert severity="warning" sx={{ mb: 1.5, overflowWrap: "anywhere" }}>
+                                {differences.map((difference, index) => <Box key={index}>{difference}</Box>)}
+                            </Alert>
+                        )}
                         {isEditing ? (
                             <>
                                 <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\QuotationTemplateService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -84,6 +85,23 @@ class Quotation extends Model
     public function isEditable(): bool
     {
         return in_array($this->status, self::EDITABLE_STATUSES, true);
+    }
+
+    /**
+     * The form as it is shown and copied. On approval the project took its code and name from this version, so
+     * what was changed in the project settings since then replaces what was approved, which stays stored.
+     */
+    public function currentData(): array
+    {
+        $data = $this->data ?? [];
+
+        if ($this->status !== self::STATUS_APPROVED) {
+            return $data;
+        }
+
+        $data = QuotationTemplateService::withSectionValue($data, 'project_information', 'internal_code', $this->project->internal_code);
+
+        return QuotationTemplateService::withSectionValue($data, 'project_information', 'project_name', $this->project->project_name);
     }
 
     /**

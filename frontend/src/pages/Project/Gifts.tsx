@@ -117,7 +117,7 @@ const Gifts: React.FC = () => {
 
     const { openDialog, closeDialog, dialogProps } = useDialog();
 
-    const { offineProjectRespondents, removeProjectRespondent, addRespondent, updateRespondent, offlineTransactionSending, bulkOfflineTransactionSending, fetchAllPendingProjectRespondents, importOfflineProjectRespondents, loading: loadingOfflineProjectRespondents, error: errorOfflineProjectRespondents, message: messageOfflineProjectRespondents, page, rowsPerPage, searchTerm, total, setSearchTerm, setPage, setRowsPerPage, statusFilter, setStatusFilter, statusCounts } = useOfflineProjectRespondents(projectId);
+    const { offineProjectRespondents, removeProjectRespondent, addRespondent, updateRespondent, offlineTransactionSending, bulkOfflineTransactionSending, fetchAllPendingProjectRespondents, importOfflineProjectRespondents, loading: loadingOfflineProjectRespondents, error: errorOfflineProjectRespondents, message: messageOfflineProjectRespondents, page, rowsPerPage, searchTerm, total, setSearchTerm, setPage, setRowsPerPage, statusFilter, setStatusFilter, statusCounts, qrEnabled } = useOfflineProjectRespondents(projectId);
     const [ loadingRowId, setLoadingRowId ] = useState<string | null>(null);
 
     const [ selectedRows, setSelectedRows ] = useState<Record<number, OfflineProjectRespondentData>>({});
@@ -564,7 +564,7 @@ const Gifts: React.FC = () => {
             ["PhoneNumber", t("gifts.sample.phone")],
             ["Amount", t("gifts.sample.amount")],
             ["Channel", t("gifts.sample.channel")],
-            ["DeliveryMethod", t("gifts.sample.delivery")],
+            ["DeliveryMethod", t(qrEnabled ? "gifts.sample.delivery" : "gifts.sample.deliveryWithoutQr")],
             ["Email", t("gifts.sample.email")],
             ["", t("gifts.sample.optional")],
         ]);
@@ -723,7 +723,7 @@ const Gifts: React.FC = () => {
                 )}
             />
 
-            <GiftRespondentDialog open={formOpen} respondent={editing} onSave={handleSaveGift} onClose={() => setFormOpen(false)} />
+            <GiftRespondentDialog open={formOpen} respondent={editing} qrEnabled={qrEnabled} onSave={handleSaveGift} onClose={() => setFormOpen(false)} />
 
             <VoucherQrDialog respondent={qrRow} openVoucher={openVoucher} onClose={() => setQrRow(null)} />
 

@@ -47,6 +47,7 @@ class ProjectRespondent extends Model
     const ERROR_EMAIL_NOT_CONFIGURED =                    'Hệ thống chưa cấu hình gửi email nên chưa mua quà. Vui lòng liên hệ Admin.';
     const ERROR_EMAIL_SEND_FAILED =                       'Đã mua quà nhưng gửi email không thành công.';
 
+    const ERROR_QR_DISABLED =                             'Gửi quà bằng mã QR đang tạm tắt nên chưa mua quà. Vui lòng sửa cách gửi sang SMS hoặc email.';
     const ERROR_GIFT_CHANGED =                            'Thông tin quà của đáp viên này vừa được sửa. Vui lòng tải lại trang.';
     const ERROR_VOUCHER_CANCELLED =                       'Voucher GotIt của đáp viên này đã bị huỷ. Vui lòng liên hệ Admin.';
 
@@ -336,7 +337,8 @@ class ProjectRespondent extends Model
      */
     public function canShowVoucherQr(): bool
     {
-        return ($this->delivery_method === self::DELIVERY_QR || $this->status !== self::STATUS_RESPONDENT_GIFT_RECEIVED)
+        return config('voucher_qr.enabled')
+            && ($this->delivery_method === self::DELIVERY_QR || $this->status !== self::STATUS_RESPONDENT_GIFT_RECEIVED)
             && ($this->vouchers_with_link_exists ?? $this->vouchersWithLink()->exists());
     }
 

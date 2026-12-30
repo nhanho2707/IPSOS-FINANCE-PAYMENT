@@ -20,9 +20,7 @@ const EarlierOpenings: React.FC<{ earlier: EarlierQrViews }> = ({ earlier: { cou
                 {latest.map((view) => (
                     <Box component="li" key={view.id} sx={{ py: 0.75, borderTop: 1, borderColor: "divider", overflowWrap: "anywhere" }}>
                         <Typography variant="body2">{view.opened_by ?? "—"} · {formatDateTime(view.opened_at)}</Typography>
-                        <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>
-                            {[view.reason && `“${view.reason}”`, view.ip_address].filter(Boolean).join(" · ")}
-                        </Typography>
+                        {view.reason && <Typography variant="caption" component="p" sx={{ color: "text.secondary" }}>“{view.reason}”</Typography>}
                     </Box>
                 ))}
             </Box>

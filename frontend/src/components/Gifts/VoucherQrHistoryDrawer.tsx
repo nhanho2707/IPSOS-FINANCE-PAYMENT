@@ -40,7 +40,7 @@ const VoucherQrHistoryDrawer: React.FC<VoucherQrHistoryDrawerProps> = ({ open, p
             name: "opened_at",
             type: "string",
             width: 156,
-            renderCell: (row: VoucherQrLogEntry) => <CellStack primary={formatDateTime(row.opened_at)} secondary={row.ip_address ?? undefined} numeric />,
+            renderCell: (row: VoucherQrLogEntry) => formatDateTime(row.opened_at),
         },
         {
             label: t("gifts.qrHistory.columns.person"),

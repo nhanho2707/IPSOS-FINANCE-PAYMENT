@@ -34,11 +34,11 @@ class VoucherQrAccess
     /**
      * @throws VoucherQrException when a reason is missing or a limit is reached
      */
-    public function open(ProjectRespondent $respondent, User $user, ?string $ip, ?string $reason): VoucherQrView
+    public function open(ProjectRespondent $respondent, User $user, ?string $reason): VoucherQrView
     {
         $voucher = $respondent->vouchersWithLink()->latest('id')->firstOrFail();
 
-        [$view, $refusal] = DB::transaction(function () use ($voucher, $user, $ip, $reason) {
+        [$view, $refusal] = DB::transaction(function () use ($voucher, $user, $reason) {
             // One at a time per account: openings sent together would otherwise all be counted as the first one.
             User::whereKey($user->id)->lockForUpdate()->first();
 
@@ -53,7 +53,6 @@ class VoucherQrAccess
                 'user_id' => $user->id,
                 'result' => $limit ? VoucherQrView::BLOCKED : VoucherQrView::SHOWN,
                 'reason' => $reason,
-                'ip_address' => $ip,
             ]);
 
             if (!$limit) {
@@ -66,7 +65,7 @@ class VoucherQrAccess
         }, 3);
 
         // A second trace outside the database. Never the link.
-        $trace = ['project_respondent_id' => $respondent->id, 'voucher_transaction_id' => $voucher->id, 'user_id' => $user->id, 'ip' => $ip];
+        $trace = ['project_respondent_id' => $respondent->id, 'voucher_transaction_id' => $voucher->id, 'user_id' => $user->id];
 
         if ($refusal) {
             if ($view) {

@@ -108,6 +108,20 @@ class QuotationTemplateService
         return array_key_exists($field, $values) ? $values[$field] : ($data[$field] ?? null);
     }
 
+    /**
+     * Writes a value where sectionValue reads it.
+     */
+    public static function withSectionValue(array $data, string $section, string $field, mixed $value): array
+    {
+        if (is_array($data[$section] ?? null) && array_key_exists($field, $data[$section])) {
+            $data[$section][$field] = $value;
+        } else {
+            $data[$field] = $value;
+        }
+
+        return $data;
+    }
+
     // The type chosen in the quotation decides which form it gets.
     private function projectTypeOf(array $data): ?string
     {

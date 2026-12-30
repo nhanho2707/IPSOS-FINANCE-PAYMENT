@@ -21,7 +21,7 @@ export const voucherPage = (vouchers: typeof gotitVouchers, status: string) => {
 
 // Openings of voucher codes, the latest first: Lan Tran went on until the limit of the account.
 const qrView = (id: number, opened_at: string, opened_by: string, respondent: number, extra: object = {}) => ({
-    id, opened_at, opened_by, ip_address: opened_by === "Lan Tran" ? "10.12.4.87" : "10.12.4.21", result: "shown", reason: null,
+    id, opened_at, opened_by, result: "shown", reason: null,
     order_code: `IPSOS_VN2604_${7100 + respondent}`, amount: 100000, respondent_id: `GIFT-${String(respondent).padStart(4, "0")}`,
     project_code: "VN2604", project_name: "VINAMILK_BHT_Q4", ...extra,
 });

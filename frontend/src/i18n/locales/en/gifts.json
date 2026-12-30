@@ -164,6 +164,7 @@
         "amount": "Required. Value of the gift in VND, a multiple of 10,000 up to 5,000,000, e.g. 100000.",
         "channel": "Required. gotit or vinnet.",
         "delivery": "sms, qr or email; sms when empty. qr only works with gotit.",
+        "deliveryWithoutQr": "sms or email; sms when empty. qr is switched off for now.",
         "email": "Only needed for delivery by email.",
         "optional": "Optional columns: InstanceID, Shell_ChainID, SamplePoint, Province, InterviewerID, RespondentPhoneNumber, Note. Empty ids are numbered automatically."
     },
@@ -179,6 +180,7 @@
         "EMPLOYEE_NOT_FOUND": "Unknown interviewer",
         "PRICE_LEVEL_NEEDS_FIELD_CODES": "A price level (main, booster…) needs Province, InterviewerID and SamplePoint; or enter an amount in VND",
         "QR_NEEDS_GOTIT": "QR codes only work with gotit",
+        "QR_DISABLED": "Sending by QR code is switched off for now; use sms or email",
         "EMAIL_REQUIRED": "Delivery by email needs an email address",
         "EMAIL_NOT_CONFIGURED": "Sending email is not set up on the server yet",
         "PHONE_NUMBER_INVALID": "Invalid phone number",

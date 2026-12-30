@@ -173,6 +173,8 @@
         "hiddenEmpty_one": "{{n}} empty field is hidden.",
         "hiddenEmpty_other": "{{n}} empty fields are hidden.",
         "showingEmpty": "Empty fields are shown.",
+        "otherCode": "This version has internal code {{code}}, but the project has {{projectCode}}. Approving this version changes the project to {{code}}.",
+        "otherName": "This version has project name {{name}}, but the project is called {{projectName}}. Approving this version renames the project to {{name}}.",
         "showEmpty": "Show empty fields",
         "hideEmpty": "Hide empty fields"
     },
@@ -213,7 +215,9 @@
         "deleted": "deleted version {{version}}",
         "feedback_added": "gave feedback on {{section}} (version {{version}})",
         "feedback_answered": "answered feedback on {{section}} (version {{version}})",
-        "renumbered": "Version number changed to {{version}} because it was used twice"
+        "renumbered": "Version number changed to {{version}} because it was used twice",
+        "code_changed": "changed the internal code in version {{version}} from {{oldValue}} to {{newValue}} in the project settings",
+        "name_changed": "changed the project name in version {{version}} from {{oldValue}} to {{newValue}} in the project settings"
     },
     "saveBar": {
         "label": "Save changes",

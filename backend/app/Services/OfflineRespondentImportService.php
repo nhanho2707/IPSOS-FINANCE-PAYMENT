@@ -133,8 +133,11 @@ class OfflineRespondentImportService
     {
         $problems = [];
 
-        // Vinnet gives card codes, not a link.
-        if ($row['delivery_method'] === ProjectRespondent::DELIVERY_QR && $row['channel'] !== 'gotit') $problems[] = 'QR_NEEDS_GOTIT';
+        if ($row['delivery_method'] === ProjectRespondent::DELIVERY_QR) {
+            // Vinnet gives card codes, not a link.
+            if (!config('voucher_qr.enabled')) $problems[] = 'QR_DISABLED';
+            elseif ($row['channel'] !== 'gotit') $problems[] = 'QR_NEEDS_GOTIT';
+        }
 
         if ($row['delivery_method'] === ProjectRespondent::DELIVERY_EMAIL) {
             if ($row['email'] === null) $problems[] = 'EMAIL_REQUIRED';

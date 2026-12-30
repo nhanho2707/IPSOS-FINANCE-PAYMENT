@@ -21,7 +21,6 @@ class VoucherQrView extends Model
         'user_id',
         'result',
         'reason',
-        'ip_address',
     ];
 
     public function scopeShown(Builder $query): Builder

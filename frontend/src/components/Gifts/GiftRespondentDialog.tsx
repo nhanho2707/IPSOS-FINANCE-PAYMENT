@@ -22,12 +22,14 @@ interface GiftRespondentDialogProps {
     open: boolean;
     // The respondent being changed; null to add one.
     respondent: OfflineProjectRespondentData | null;
+    // Off, no gift can be sent as a QR code; one that was meant to be is offered as SMS.
+    qrEnabled: boolean;
     // Throws an Error with the message to show when nothing was saved.
     onSave: (gift: GiftForm) => Promise<void>;
     onClose: () => void;
 }
 
-const GiftRespondentDialog: React.FC<GiftRespondentDialogProps> = ({ open, respondent, onSave, onClose }) => {
+const GiftRespondentDialog: React.FC<GiftRespondentDialogProps> = ({ open, respondent, qrEnabled, onSave, onClose }) => {
     const { t } = useTranslation();
     const [ form, setForm ] = useState<GiftForm>(EMPTY);
     const [ error, setError ] = useState<string | null>(null);
@@ -43,11 +45,11 @@ const GiftRespondentDialog: React.FC<GiftRespondentDialogProps> = ({ open, respo
             phone_number: respondent.phone_number,
             gift_amount: String(Number(respondent.price_level) || ""),
             channel: respondent.channel === "vinnet" ? "vinnet" : "gotit",
-            delivery_method: respondent.delivery_method ?? "sms",
+            delivery_method: respondent.delivery_method && (qrEnabled || respondent.delivery_method !== "qr") ? respondent.delivery_method : "sms",
             email: respondent.email ?? "",
             note: respondent.note ?? "",
         } : EMPTY);
-    }, [open, respondent]);
+    }, [open, respondent, qrEnabled]);
 
     const change = (values: Partial<GiftForm>) => {
         setForm((current) => ({ ...current, ...values }));
@@ -148,7 +150,7 @@ const GiftRespondentDialog: React.FC<GiftRespondentDialogProps> = ({ open, respo
                         value={form.delivery_method}
                         onChange={(event) => change({ delivery_method: DELIVERY_METHODS.find((method) => method === event.target.value) ?? "sms" })}
                     >
-                        {DELIVERY_METHODS.map((method) => (
+                        {DELIVERY_METHODS.filter((method) => qrEnabled || method !== "qr").map((method) => (
                             <MenuItem key={method} value={method} disabled={method === "qr" && form.channel === "vinnet"}>{t(`gifts.form.methods.${method}`)}</MenuItem>
                         ))}
                     </TextField>

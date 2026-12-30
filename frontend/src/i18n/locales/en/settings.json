@@ -2,6 +2,7 @@
     "info": "Project information",
     "edit": "Edit",
     "name": "Project name",
+    "nameHint": "Also changes the name in this project’s quotations.",
     "internalCode": "Internal code",
     "internalCodeHint": "Also changes the code in this project’s quotations.",
     "symphony": "Symphony",

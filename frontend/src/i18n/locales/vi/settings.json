@@ -2,6 +2,7 @@
     "info": "Thông tin dự án",
     "edit": "Sửa",
     "name": "Tên dự án",
+    "nameHint": "Tên trong các báo giá của dự án cũng đổi theo.",
     "internalCode": "Mã nội bộ",
     "internalCodeHint": "Mã trong các báo giá của dự án cũng đổi theo.",
     "symphony": "Symphony",

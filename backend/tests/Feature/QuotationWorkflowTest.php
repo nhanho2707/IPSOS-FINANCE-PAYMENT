@@ -139,7 +139,7 @@ class QuotationWorkflowTest extends TestCase
 
         $events = DB::table('quotation_events')->where('action', 'code_changed')->orderBy('quotation_id')->get();
         $this->assertSame([$confirmed, $fresh], $events->pluck('quotation_id')->map(fn ($id) => (int) $id)->all());
-        $this->assertSame(['from_code' => 'VN2604', 'to_code' => '2026-0412'], json_decode($events[0]->data, true));
+        $this->assertSame(['from' => 'VN2604', 'to' => '2026-0412'], json_decode($events[0]->data, true));
         $this->assertSame(0, DB::table('notifications')->count());
 
         // Neither approving a version nor copying an old one brings the old code back.
@@ -147,6 +147,31 @@ class QuotationWorkflowTest extends TestCase
         $this->assertSame('2026-0412', $copy['project_information']['internal_code']);
         $this->as(self::COLLEAGUE)->step($confirmed, 'approve')->assertOk();
         $this->assertSame('2026-0412', DB::table('projects')->where('id', 1)->value('internal_code'));
+    }
+
+    public function test_a_name_changed_in_the_settings_reaches_every_version_and_survives_the_approval(): void
+    {
+        $this->migrate();
+        $approved = $this->draft(status: 'approved');
+        $confirmed = $this->draft(status: 'fm_confirmed');
+        $fresh = $this->as(self::CREATOR)->postJson('/api/project-management/projects/1/quotation', ['data' => []])->assertOk()->json('quotation.id');
+
+        $this->as(self::ADMIN)->putJson('/api/project-management/projects/1/update-info', ['internal_code' => 'VN2604', 'project_name' => 'Khảo sát Sữa', 'symphony' => null])->assertOk();
+
+        $versions = collect($this->getJson($this->url('versions'))->assertOk()->json('versions'))->keyBy('id');
+        $this->assertSame('Khảo sát Sữa', $versions[$approved]['quotation_data']['project_information']['project_name']);
+        $this->assertSame('Khảo sát Sữa', $versions[$confirmed]['quotation_data']['project_information']['project_name']);
+        $this->assertSame('Khảo sát Sữa', $versions[$fresh]['quotation_data']['project_name']);
+        $this->assertSame('Brand health', json_decode(DB::table('quotations')->where('id', $approved)->value('data'), true)['project_information']['project_name']);
+
+        $events = DB::table('quotation_events')->whereIn('action', ['code_changed', 'name_changed'])->orderBy('quotation_id')->get();
+        $this->assertSame(['name_changed', 'name_changed'], $events->pluck('action')->all());
+        $this->assertSame(['from' => 'Brand health', 'to' => 'Khảo sát Sữa'], json_decode($events[0]->data, true));
+
+        $copy = $this->as(self::CREATOR)->postJson($this->url("{$approved}/clone"))->assertOk()->json('data.quotation_data');
+        $this->assertSame('Khảo sát Sữa', $copy['project_information']['project_name']);
+        $this->as(self::COLLEAGUE)->step($confirmed, 'approve')->assertOk();
+        $this->assertSame('Khảo sát Sữa', DB::table('projects')->where('id', 1)->value('project_name'));
     }
 
     public function test_settings_leave_a_new_code_in_a_draft_alone_until_the_code_is_changed_there(): void

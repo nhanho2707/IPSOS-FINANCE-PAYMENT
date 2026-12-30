@@ -267,6 +267,7 @@ test.describe("admin", () => {
         const dialog = page.getByRole("dialog", { name: "Edit project information" });
         await expect(dialog.getByLabel("Internal code")).toHaveValue("VN2604");
         await expect(dialog).toContainText("Also changes the code in this project’s quotations.");
+        await expect(dialog).toContainText("Also changes the name in this project’s quotations.");
     });
 
     test("sample size and gift prices are edited in place", async ({ page }, testInfo) => {

@@ -22,6 +22,9 @@ class QuotationWorkflow
     public const EDITOR_ROLES = ['Admin', 'Researcher'];
     public const REVIEWER_ROLES = ['Field Manager'];
 
+    // Shared with the project settings, with the event a change there leaves in the history.
+    private const IDENTITY_EVENTS = ['internal_code' => 'code_changed', 'project_name' => 'name_changed'];
+
     private const STEPS = [
         'submit' => [
             'event' => 'submitted',
@@ -233,23 +236,38 @@ class QuotationWorkflow
     }
 
     /**
-     * The code was changed in the project settings: the versions that are not approved yet take it over, otherwise
-     * approving one of them would bring the old code back. Call it in the transaction that changes the project.
+     * The code or the name was changed in the project settings: the versions that are not approved yet take it over,
+     * otherwise approving one of them would bring the old one back. A field that stays the same is left alone, as a
+     * draft may propose another value. Call it in the transaction that changes the project, before the change.
+     *
+     * @param array{internal_code: string, project_name: string} $identity
      */
-    public function followProjectCode(Project $project, string $code, User $user): void
+    public function followProjectIdentity(Project $project, array $identity, User $user): void
     {
+        $changed = array_filter(
+            array_intersect_key(self::IDENTITY_EVENTS, $identity),
+            fn (string $field) => $project->$field !== $identity[$field],
+            ARRAY_FILTER_USE_KEY
+        );
+
+        if (!$changed) {
+            return;
+        }
+
         $open = $project->quotations()->where('status', '!=', Quotation::STATUS_APPROVED)->lockForUpdate()->get();
 
         foreach ($open as $quotation) {
-            $data = $quotation->data ?? [];
-            $from = QuotationTemplateService::sectionValue($data, 'project_information', 'internal_code');
+            foreach ($changed as $field => $event) {
+                $data = $quotation->data ?? [];
+                $from = QuotationTemplateService::sectionValue($data, 'project_information', $field);
 
-            if ($from === $code) {
-                continue;
+                if ($from === $identity[$field]) {
+                    continue;
+                }
+
+                $quotation->update(['data' => QuotationTemplateService::withSectionValue($data, 'project_information', $field, $identity[$field])]);
+                $quotation->recordEvent($event, $user->id, ['data' => ['from' => $from, 'to' => $identity[$field]]]);
             }
-
-            $quotation->update(['data' => QuotationTemplateService::withSectionValue($data, 'project_information', 'internal_code', $code)]);
-            $quotation->recordEvent('code_changed', $user->id, ['data' => ['from_code' => $from, 'to_code' => $code]]);
         }
     }
 
@@ -336,10 +354,17 @@ class QuotationWorkflow
         $values = array_filter($values, fn ($value) => is_string($value) && trim($value) !== '');
 
         if (isset($values['project_name'])) {
-            $values['project_name'] = strtoupper($values['project_name']);
+            $values['project_name'] = mb_strtoupper($values['project_name']);
         }
 
-        return array_map('trim', $values);
+        $values = array_map('trim', $values);
+
+        // Written in capitals the name is still the same one; the project keeps the spelling from its settings.
+        if (mb_strtolower($values['project_name'] ?? '') === mb_strtolower($quotation->project->project_name)) {
+            $values['project_name'] = $quotation->project->project_name;
+        }
+
+        return $values;
     }
 
     private function requireFreeProjectIdentity(Quotation $quotation): void

@@ -429,10 +429,7 @@ class ProjectController extends Controller
 
             try
             {
-                if($project->internal_code !== $validatedRequest['internal_code'])
-                {
-                    $quotations->followProjectCode($project, $validatedRequest['internal_code'], $user);
-                }
+                $quotations->followProjectIdentity($project, $request->safe()->only(['internal_code', 'project_name']), $user);
 
                 //Update project basic information
                 $project->update($request->only([
@@ -535,11 +532,10 @@ class ProjectController extends Controller
         $info = $request->validated();
 
         DB::transaction(function () use ($project, $info, $request, $quotations) {
-            if ($project->internal_code !== $info['internal_code']) {
-                $quotations->followProjectCode($project, $info['internal_code'], $request->user());
-            }
+            $identity = ['internal_code' => $info['internal_code'], 'project_name' => $info['project_name']];
 
-            $project->update(['internal_code' => $info['internal_code'], 'project_name' => $info['project_name']]);
+            $quotations->followProjectIdentity($project, $identity, $request->user());
+            $project->update($identity);
             $project->projectDetails()->updateOrCreate(['project_id' => $project->id], ['symphony' => $info['symphony'] ?? null]);
         });
 

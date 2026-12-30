@@ -8,7 +8,7 @@ const area = (province: string, audience: string, main: number, booster: number 
 
 const information = {
     iquote_link: "https://nwb.ipsos.com/iquote/#/quote/26060001", pitch_number: "26060001", internal_code: "VN2604",
-    project_name: "VINAMILK_BHT_Q4", client_name: "Vinamilk", bu_research_team: ["550101 – BHT VN"],
+    project_name: "VINAMILK BRAND HEALTH TRACKING Q4", client_name: "Vinamilk", bu_research_team: ["550101 – BHT VN"],
 };
 
 const USERS = "Người dùng sữa tươi";
@@ -70,7 +70,8 @@ const event = (id: number, number: number, action: string, user_name: string | n
     ({ id, quotation_id: number, version: number, action, from_status: null, to_status: null, user_name, note, data, created_at });
 
 export const quotationEvents = [
-    event(9, 3, "code_changed", "Nhan Ho", "2026-10-23T03:00:00Z", { from_code: "2026-0412", to_code: "VN2604" }),
+    event(9, 3, "code_changed", "Nhan Ho", "2026-10-23T03:00:00Z", { from: "2026-0412", to: "VN2604" }),
+    event(10, 3, "name_changed", "Nhan Ho", "2026-10-23T03:00:00Z", { from: "VINAMILK_BHT", to: "Vinamilk Brand Health Tracking Q4" }),
     event(8, 3, "feedback_answered", "Quang Le", "2026-10-22T04:30:00Z", { section: "target_audiences", status: "resolved" }),
     event(7, 3, "feedback_added", "Huong Pham", "2026-10-22T02:15:00Z", { section: "implementation_area" }),
     event(6, 3, "submitted", "Quang Le", "2026-10-21T10:05:00Z"),

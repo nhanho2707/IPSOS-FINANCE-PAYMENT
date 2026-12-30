@@ -120,7 +120,7 @@ const EVENT_TONES: Record<string, StatusTone> = {
     feedback_answered: "success",
 };
 
-const KNOWN_ACTIONS = ["created", "submitted", "fm_confirmed", "approved", "withdrawn", "deleted", "feedback_added", "feedback_answered", "renumbered", "code_changed"];
+const KNOWN_ACTIONS = ["created", "submitted", "fm_confirmed", "approved", "withdrawn", "deleted", "feedback_added", "feedback_answered", "renumbered", "code_changed", "name_changed"];
 
 const History: React.FC<{ events: QuotationEvent[]; sectionLabel: (name: string) => string }> = ({ events, sectionLabel }) => {
     const { t } = useTranslation();
@@ -133,8 +133,8 @@ const History: React.FC<{ events: QuotationEvent[]; sectionLabel: (name: string)
             version: event.version,
             from: event.data?.from_version ?? "",
             section: event.data?.section ? sectionLabel(event.data.section) : "",
-            oldCode: event.data?.from_code || "—",
-            newCode: event.data?.to_code ?? "",
+            oldValue: event.data?.from || "—",
+            newValue: event.data?.to ?? "",
         } as { version: number });
     };
 

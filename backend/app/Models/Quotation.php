@@ -88,16 +88,20 @@ class Quotation extends Model
     }
 
     /**
-     * The form as it is shown and copied. On approval the project took its code from this version, so a code
-     * changed in the project settings since then replaces the one that was approved, which stays stored.
+     * The form as it is shown and copied. On approval the project took its code and name from this version, so
+     * what was changed in the project settings since then replaces what was approved, which stays stored.
      */
     public function currentData(): array
     {
         $data = $this->data ?? [];
 
-        return $this->status === self::STATUS_APPROVED
-            ? QuotationTemplateService::withSectionValue($data, 'project_information', 'internal_code', $this->project->internal_code)
-            : $data;
+        if ($this->status !== self::STATUS_APPROVED) {
+            return $data;
+        }
+
+        $data = QuotationTemplateService::withSectionValue($data, 'project_information', 'internal_code', $this->project->internal_code);
+
+        return QuotationTemplateService::withSectionValue($data, 'project_information', 'project_name', $this->project->project_name);
     }
 
     /**

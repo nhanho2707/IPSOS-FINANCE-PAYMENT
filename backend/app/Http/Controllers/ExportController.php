@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Exports\CancelledVouchersByProjectsExport;
 use App\Exports\CancelledVouchersExport;
+use App\Exports\GiftRecipientsExport;
 use App\Exports\TransactionsExport;
 use App\Exports\TransactionsByProjectsExport;
 use App\Http\Requests\ExportCancelledVouchersRequest;
+use App\Http\Requests\ProjectRespondentIndexRequest;
+use App\Models\Project;
 use Illuminate\Support\Facades\Auth;
 use App\Services\VinnetService;
 use Carbon\Carbon;
@@ -28,10 +31,10 @@ class ExportController extends Controller
 
         $this->prepareLongRunningExport();
 
-        $excelName = 'transaction_'
-                        . Carbon::parse($fromDate)->format('Ymd')
+        $excelName = 'transactions_'
+                        . Carbon::parse($fromDate)->format('Y-m-d')
                         . '_to_'
-                        . Carbon::parse($toDate)->format('Ymd')
+                        . Carbon::parse($toDate)->format('Y-m-d')
                         . '.xlsx';
         
         return (new TransactionsExport($fromDate, $toDate, $logged_in_user, $vinnetService))->download($excelName);
@@ -48,7 +51,7 @@ class ExportController extends Controller
             ? new CancelledVouchersExport($filters['from_date'] ?? null, $filters['to_date'] ?? null, $userName, $vinnetService)
             : new CancelledVouchersByProjectsExport($filters['project_ids'], $userName, $vinnetService);
 
-        return $export->download('cancelled_vouchers.xlsx');
+        return $export->download('cancelled_vouchers_' . now()->format('Y-m-d') . '.xlsx');
     }
 
     public function exportTransactionByProjects(Request $request, VinnetService $vinnetService)
@@ -63,7 +66,21 @@ class ExportController extends Controller
 
         $this->prepareLongRunningExport();
 
-        return (new TransactionsByProjectsExport($projectIds, $logged_in_user, $vinnetService))->download('transactions.xlsx');
+        return (new TransactionsByProjectsExport($projectIds, $logged_in_user, $vinnetService))->download('transactions_' . now()->format('Y-m-d') . '.xlsx');
+    }
+
+    public function exportGiftRecipients(ProjectRespondentIndexRequest $request, int $projectId, VinnetService $vinnetService)
+    {
+        $project = Project::find($projectId);
+
+        if (!$project) {
+            return response()->json(['status_code' => 404, 'message' => Project::STATUS_PROJECT_NOT_FOUND], 404);
+        }
+
+        $this->prepareLongRunningExport();
+
+        return (new GiftRecipientsExport($project, $request->validated('searchTerm'), $request->validated('status'), $request->user()->username, $vinnetService))
+            ->download('gift_recipients_' . now()->format('Y-m-d') . '.xlsx');
     }
 
     private function prepareLongRunningExport(): void

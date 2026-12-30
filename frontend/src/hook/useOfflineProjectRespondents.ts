@@ -5,6 +5,7 @@ import axios from "axios";
 import { getServiceCode } from "../utils/VinnetFunctions";
 import i18n from "../i18n/i18n";
 import { DEFAULT_ROWS_PER_PAGE } from "../config/ColumnConfig";
+import { downloadExport } from "../utils/exportFile";
 import { formatMoney, formatNumber } from "../utils/format";
 
 interface ImportErrorDetail {
@@ -269,6 +270,13 @@ export function useOfflineProjectRespondents(projectId: number) {
         }
     }, []);
 
+    // The whole list as it is filtered on the page. Throws an Error with the message to show.
+    const exportRespondents = useCallback((fileName: string) => downloadExport(
+        ApiConfig.project.exportOfflineProjectRespondents.replace("{projectId}", projectId.toString()),
+        { searchTerm: searchTerm || undefined, status: statusFilter === "all" ? undefined : statusFilter },
+        fileName,
+    ), [projectId, searchTerm, statusFilter]);
+
     // Both throw an Error with the message to show in the form.
     const addRespondent = useCallback(async ({ gift_amount, ...gift }: GiftForm) => {
         const url = ApiConfig.project.addOfflineProjectRespondents.replace("{projectId}", projectId.toString());
@@ -399,6 +407,7 @@ export function useOfflineProjectRespondents(projectId: number) {
         statusFilter,
         setStatusFilter,
         statusCounts,
-        qrEnabled
+        qrEnabled,
+        exportRespondents
     };
 }

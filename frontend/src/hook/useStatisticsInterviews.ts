@@ -10,6 +10,7 @@ import {
     StatisticsFilters,
     statisticsParams,
 } from "../config/StatisticsConfig";
+import { downloadExport } from "../utils/exportFile";
 import i18n from "../i18n/i18n";
 
 const DEFAULT_SORT: Record<InterviewView, { sort: InterviewSort; direction: SortDirection }> = {
@@ -19,20 +20,6 @@ const DEFAULT_SORT: Record<InterviewView, { sort: InterviewSort; direction: Sort
 };
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("authToken")}` });
-
-// With responseType 'blob' the server's JSON error arrives as a Blob and has to be read back as text.
-const blobErrorMessage = async (error: unknown): Promise<string> => {
-    if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
-        try {
-            const body = JSON.parse(await error.response.data.text());
-            return body.message || body.error || error.message;
-        } catch {
-            return error.message;
-        }
-    }
-
-    return error instanceof Error ? error.message : String(error);
-};
 
 // The interviews behind the statistics: one page at a time, with the same filters as the charts.
 export function useStatisticsInterviews(projectId: number, filters: StatisticsFilters) {
@@ -137,28 +124,15 @@ export function useStatisticsInterviews(projectId: number, filters: StatisticsFi
         try {
             setExporting(true);
 
-            const response = await axios.get(ApiConfig.project.exportStatisticsInterviews.replace("{projectId}", projectId.toString()), {
-                headers: authHeaders(),
-                params: {
-                    ...statisticsParams({ channel, dateFrom, dateTo, employee, wait, weekday, hour }),
-                    view,
-                    search: search || undefined,
-                },
-                responseType: "blob",
-            });
-
-            const url = window.URL.createObjectURL(new Blob([response.data]));
-            const link = document.createElement("a");
-            link.href = url;
-            link.setAttribute("download", fileName);
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            window.URL.revokeObjectURL(url);
+            await downloadExport(ApiConfig.project.exportStatisticsInterviews.replace("{projectId}", projectId.toString()), {
+                ...statisticsParams({ channel, dateFrom, dateTo, employee, wait, weekday, hour }),
+                view,
+                search: search || undefined,
+            }, fileName);
 
             return null;
         } catch (error: unknown) {
-            return await blobErrorMessage(error);
+            return error instanceof Error ? error.message : String(error);
         } finally {
             setExporting(false);
         }

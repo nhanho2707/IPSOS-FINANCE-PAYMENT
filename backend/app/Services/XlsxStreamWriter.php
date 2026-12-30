@@ -25,7 +25,7 @@ class XlsxStreamWriter
 
     private array $columnLetters = [];
 
-    public function write(string $path, array $headings, iterable $rows): void
+    public function write(string $path, array $headings, iterable $rows, string $sheetName = 'Worksheet'): void
     {
         $sheetPath = $path . '.sheet.xml';
         $sheet = fopen($sheetPath, 'wb');
@@ -66,7 +66,7 @@ class XlsxStreamWriter
 
             $zip->addFromString('[Content_Types].xml', $this->contentTypesXml());
             $zip->addFromString('_rels/.rels', $this->rootRelsXml());
-            $zip->addFromString('xl/workbook.xml', $this->workbookXml());
+            $zip->addFromString('xl/workbook.xml', $this->workbookXml($sheetName));
             $zip->addFromString('xl/_rels/workbook.xml.rels', $this->workbookRelsXml());
             $zip->addFromString('xl/styles.xml', $this->stylesXml());
             $zip->addFile($sheetPath, 'xl/worksheets/sheet1.xml');
@@ -191,11 +191,11 @@ class XlsxStreamWriter
             . '</Relationships>';
     }
 
-    private function workbookXml(): string
+    private function workbookXml(string $sheetName): string
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            . '<sheets><sheet name="Worksheet" sheetId="1" r:id="rId1"/></sheets>'
+            . '<sheets><sheet name="' . $this->escape($sheetName) . '" sheetId="1" r:id="rId1"/></sheets>'
             . '</workbook>';
     }
 

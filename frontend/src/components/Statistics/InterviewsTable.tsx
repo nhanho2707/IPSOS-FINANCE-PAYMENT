@@ -7,6 +7,7 @@ import { STATUS_TONES } from "../../config/ThemeConfig";
 import { formatMinutes, interviewGiftStatus, InterviewRow, InterviewSort, InterviewView, StatisticsFilters } from "../../config/StatisticsConfig";
 import { useStatisticsInterviews } from "../../hook/useStatisticsInterviews";
 import { useToast } from "../../contexts/ToastContext";
+import { exportFileName } from "../../utils/exportFile";
 import { formatDateTime, formatMoney, formatPhone } from "../../utils/format";
 import EmptyState from "../EmptyState";
 import ProviderBadge from "../ProviderBadge";
@@ -19,8 +20,12 @@ import { useTranslation } from "react-i18next";
 
 const VIEWS: InterviewView[] = ["review", "all", "no_gift"];
 
+const EXPORT_NAMES: Record<InterviewView, string> = { review: "interviews_to_review", all: "interviews", no_gift: "interviews_without_gift" };
+
 interface InterviewsTableProps {
     projectId: number;
+    // The project in the name of the exported file.
+    exportScope: string;
     filters: StatisticsFilters;
     toleranceMinutes: number;
     activeEmployee: string | null;
@@ -28,7 +33,7 @@ interface InterviewsTableProps {
 }
 
 // The interviews behind the charts: what to check, everything, or the ones without a gift.
-const InterviewsTable: React.FC<InterviewsTableProps> = ({ projectId, filters, toleranceMinutes, activeEmployee, onFilterEmployee }) => {
+const InterviewsTable: React.FC<InterviewsTableProps> = ({ projectId, exportScope, filters, toleranceMinutes, activeEmployee, onFilterEmployee }) => {
     const { rows, total, counts, view, setView, search, setSearch, sort, toggleSort, page, setPage, rowsPerPage, setRowsPerPage, actionState, exporting, exportInterviews } = useStatisticsInterviews(projectId, filters);
     const { showToast } = useToast();
     const { t } = useTranslation();
@@ -40,7 +45,7 @@ const InterviewsTable: React.FC<InterviewsTableProps> = ({ projectId, filters, t
     );
 
     const handleExport = async () => {
-        const error = await exportInterviews(`interviews_${view}_${dayjs().format("YYYYMMDD")}.xlsx`);
+        const error = await exportInterviews(exportFileName(EXPORT_NAMES[view], { scope: exportScope, from: filters.dateFrom, to: filters.dateTo }));
         if (error) showToast(t("statistics.interviews.exportFailed", { error }), "error");
     };
 

@@ -6,6 +6,7 @@ import { CHANNELS, EmployeeStatistics, formatMinutes, ProjectStatistics, Transac
 import { getProviderStyle, STATUS_TONES } from "../config/ThemeConfig";
 import { useStatisticsFilters } from "../hook/useStatisticsFilters";
 import { useTransactionStatistics } from "../hook/useTransactionStatistics";
+import { exportFileName, projectScope } from "../utils/exportFile";
 import { formatDateRange, formatMoney, formatNumber, formatPercent } from "../utils/format";
 import StatCard from "./StatCard";
 import BreakdownTable, { BreakdownRow } from "./Statistics/BreakdownTable";
@@ -71,6 +72,8 @@ const Delta: React.FC<DeltaProps> = ({ current, previous, upIs = "neutral", form
 interface TransactionStatisticsPanelProps {
     // 0 shows every project.
     projectId: number;
+    // Names the exported files.
+    projectCode?: string;
     // The range shown when the URL names none; null means all time.
     defaultDays?: number | null;
     leading?: React.ReactNode;
@@ -86,10 +89,13 @@ const channelCaption = (statistics: TransactionStatisticsData | null) =>
 
 // Interviews and gifts for one project or all of them: headline numbers, charts that filter each
 // other, the breakdown by interviewer and the interviews themselves.
-const TransactionStatisticsPanel: React.FC<TransactionStatisticsPanelProps> = ({ projectId, defaultDays = null, leading, onSelectProject }) => {
+const TransactionStatisticsPanel: React.FC<TransactionStatisticsPanelProps> = ({ projectId, projectCode, defaultDays = null, leading, onSelectProject }) => {
     const { filters, dateFrom, dateTo, setDateRange, setChannel, toggleEmployee, toggleWait, toggleSlot, clearSlot, reset, isFiltered } = useStatisticsFilters(defaultDays);
     const { statistics, actionState } = useTransactionStatistics(projectId, filters);
     const { t } = useTranslation();
+
+    const exportScope = projectId === 0 ? "all-projects" : projectScope({ id: projectId, internal_code: projectCode });
+    const exportDetails = { scope: exportScope, from: filters.dateFrom, to: filters.dateTo };
 
     const loading = Boolean(actionState.loading);
     const previous = statistics?.previous ?? null;
@@ -187,7 +193,7 @@ const TransactionStatisticsPanel: React.FC<TransactionStatisticsPanelProps> = ({
                     onSelect={(row) => row.key && toggleEmployee(row.key)}
                     selectHint={t("statistics.panel.showOnlyInterviewer")}
                     searchPlaceholder={t("statistics.panel.searchInterviewer")}
-                    exportFileName="interviews_by_interviewer.xlsx"
+                    exportFileName={exportFileName("interviews_by_interviewer", exportDetails)}
                 />
 
                 {projectId === 0 && (
@@ -201,7 +207,7 @@ const TransactionStatisticsPanel: React.FC<TransactionStatisticsPanelProps> = ({
                         onSelect={(row) => onSelectProject?.(Number(row.key))}
                         selectHint={t("statistics.panel.showOnlyProject")}
                         searchPlaceholder={t("statistics.panel.searchProject")}
-                        exportFileName="interviews_by_project.xlsx"
+                        exportFileName={exportFileName("interviews_by_project", exportDetails)}
                     />
                 )}
 
@@ -233,6 +239,7 @@ const TransactionStatisticsPanel: React.FC<TransactionStatisticsPanelProps> = ({
 
             <InterviewsTable
                 projectId={projectId}
+                exportScope={exportScope}
                 filters={filters}
                 toleranceMinutes={tolerance}
                 activeEmployee={filters.employee ?? null}

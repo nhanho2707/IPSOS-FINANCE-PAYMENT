@@ -225,6 +225,8 @@ const [actionState, setActionState] = useState<ActionState>({
 
 ### Excel exports
 - Backend exports go through `XlsxStreamWriter`. A column headed `Symphony` is always written as text (`TEXT_HEADINGS`), so new exports get it by using that heading; add other codes there.
+- File names come from `exportFileName()` in `frontend/src/utils/exportFile.ts`: what is in the file, the project (`VN2604`, `3-projects`, `all-projects`), then the period of the rows or, without one, the day of the export, e.g. `transactions_2026-10-01_to_2026-10-31.xlsx`, `gift_recipients_sent_VN2604_2026-11-02.xlsx`. Files made by the server are fetched with `downloadExport()`; the name the server sends is only a fallback.
+- `GiftRecipientsExport` (Gifts page, Admin) is the list as filtered there, with the columns of the export by project: phone numbers masked, no voucher link, code or serial. A waiting gift shows its planned amount.
 - Finance reports also list vouchers GotIt cancelled (`ProjectGotItVoucherTransaction::CANCELLED_PATTERN`; old ones were typed by hand). The export by date has one row per transaction, in the period the gift was bought, whatever happened to it later; `CancelledVouchersExport` lists the cancelled vouchers with the same columns, all of them or those bought in a period. `CancelledVouchersByProjectsExport` does the same for the export by project, with that file's columns; both extend the export they follow, so a new column appears in both files.
 
 ### Respondent-facing endpoints

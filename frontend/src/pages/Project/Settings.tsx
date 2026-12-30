@@ -127,7 +127,7 @@ const Settings = () => {
                 <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
                     {t("settings.pricesDescription")}
                 </Typography>
-                <ProvincePricesTable projectId={projectId} canEdit={canEdit} />
+                <ProvincePricesTable projectId={projectId} projectCode={selectedProject?.internal_code} canEdit={canEdit} />
             </Box>
 
             <FormDialog

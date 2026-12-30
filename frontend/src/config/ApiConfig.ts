@@ -23,6 +23,7 @@ export const ApiConfig = {
     addEmployees: `${host}/api/project-management/projects/{projectId}/employees/store`,
     removeEmployee: `${host}/api/project-management/projects/{projectId}/employees/{employeeId}/destroy`,
     viewOfflineProjectRespondents: `${host}/api/project-management/projects/{projectId}/offline/respondents/show`,
+    exportOfflineProjectRespondents: `${host}/api/project-management/projects/{projectId}/offline/respondents/export`,
     addOfflineProjectRespondents: `${host}/api/project-management/projects/{projectId}/offline/respondents/store`,
     removeProjectRespondent: `${host}/api/project-management/projects/{projectId}/offline/respondents/{projectRespondentId}/destroy`,
     updateOfflineProjectRespondent: `${host}/api/project-management/projects/{projectId}/offline/respondents/{projectRespondentId}`,

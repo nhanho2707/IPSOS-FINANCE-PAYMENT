@@ -106,6 +106,10 @@
         "importFailed": "Nhập không thành công.",
         "load": "Không tải được danh sách đáp viên"
     },
+    "export": {
+        "button": "Xuất Excel",
+        "failed": "Không xuất được file: {{error}}"
+    },
     "delivery": {
         "sms": "qua SMS",
         "qr": "qua mã QR",

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Constants\TransactionStatus;
 use App\Mail\RespondentGiftMail;
+use App\Exports\GiftRecipientsExport;
 use App\Models\Project;
 use App\Models\ProjectGotItVoucherTransaction;
 use App\Models\ProjectRespondent;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Services\APICMCObject;
 use App\Services\APIObject;
 use App\Services\VinnetService;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -405,6 +407,50 @@ class GiftImportTest extends TestCase
         $this->assertTrue($respondent->giftChangedSinceLoaded());
         DB::table('project_respondents')->delete();
         $this->assertTrue($respondent->giftChangedSinceLoaded());
+    }
+
+    public function test_the_list_is_exported_as_it_is_filtered_and_without_the_voucher(): void
+    {
+        $this->gotitSells(100000);
+        $this->import([
+            ['phone_number' => '0903412887', 'price_level' => '100000', 'channel' => 'gotit', 'delivery_method' => 'sms'],
+            ['phone_number' => '0912556201', 'price_level' => '70000', 'channel' => 'vinnet', 'delivery_method' => 'sms'],
+            ['phone_number' => '0912556202', 'price_level' => 'main', 'channel' => 'gotit', 'province_name' => 'Hà Nội', 'employee_id' => 'HN001', 'location_id' => 'HN1'],
+        ])->assertOk();
+        DB::table('project_respondents')->insert(array_merge((array) DB::table('project_respondents')->first(), ['id' => 99, 'project_id' => 2]));
+        $this->mock(APICMCObject::class, fn ($mock) => $mock->shouldReceive('send_sms')->andReturn(['status' => 1, 'statusDescription' => 'OK', 'countSms' => 1]));
+        $this->send('gotit', 'sms')->assertOk()->assertJson(['status_code' => 900]);
+        Schema::table('project_details', fn (Blueprint $t) => $t->string('symphony')->nullable());
+        DB::connection()->getPdo()->sqliteCreateFunction('CONCAT_WS', fn ($separator, ...$values) => implode($separator, array_filter($values, fn ($value) => $value !== null)));
+
+        $export = fn (?string $search = null, ?string $status = null) => new class(Project::find(1), $search, $status, 'admin', new \App\Services\VinnetService()) extends GiftRecipientsExport {
+            // SQLite has no GROUP_CONCAT(... SEPARATOR ...).
+            protected function gotitTransactions(): Builder
+            {
+                return DB::table('project_gotit_voucher_transactions')->groupBy('project_respondent_id')
+                    ->selectRaw('project_respondent_id, SUM(voucher_value) as total_amount, MAX(voucher_status) as statuses, NULL as invoice_comments');
+            }
+
+            protected function vinnetTransactions(): Builder
+            {
+                return DB::table('project_vinnet_transactions')->groupBy('project_respondent_id')
+                    ->selectRaw('project_respondent_id, SUM(total_amt) as total_amount, MAX(vinnet_token_message) as statuses, NULL as invoice_comments');
+            }
+        };
+        $rows = fn (...$filter) => $export(...$filter)->query()->get()->map(fn ($row) => array_combine($export()->headings(), $export()->map($row)));
+
+        $all = $rows();
+        $this->assertSame(['090****887', '091****201', '091****202'], $all->pluck('Phone Number')->all());
+        $this->assertEquals([100000, 70000, 50000], $all->pluck('Amount')->all());
+        $this->assertStringNotContainsString(self::LINK, json_encode($all, JSON_UNESCAPED_SLASHES));
+        $this->assertStringNotContainsString('SN1', json_encode($all));
+        $this->assertSame(['090****887'], $rows(null, 'success')->pluck('Phone Number')->all());
+        $this->assertSame(['091****202'], $rows('0912 556 202', 'pending')->pluck('Phone Number')->all());
+
+        $this->getJson('/api/project-management/projects/9/offline/respondents/export')->assertNotFound();
+        $this->getJson('/api/project-management/projects/1/offline/respondents/export?status=unknown')->assertUnprocessable();
+        Sanctum::actingAs(User::findOrFail(2));
+        $this->getJson('/api/project-management/projects/1/offline/respondents/export')->assertForbidden();
     }
 
     public function test_only_a_waiting_respondent_can_be_deleted(): void

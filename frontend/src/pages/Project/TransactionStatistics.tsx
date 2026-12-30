@@ -2,9 +2,9 @@ import TransactionStatisticsPanel from "../../components/TransactionStatisticsPa
 import { useProjectContext } from "../../hook/useProjectContext";
 
 const TransactionStatistics: React.FC = () => {
-  const { projectId } = useProjectContext();
+  const { projectId, project } = useProjectContext();
 
-  return <TransactionStatisticsPanel projectId={projectId} />;
+  return <TransactionStatisticsPanel projectId={projectId} projectCode={project?.internal_code} />;
 };
 
 export default TransactionStatistics;

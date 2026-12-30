@@ -65,6 +65,43 @@ test("the sample file has headers only", async ({ page }) => {
     expect(XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]], { header: 1 })).toEqual([["PhoneNumber", "Amount", "Channel", "DeliveryMethod", "Email"]]);
 });
 
+test("the list shows where an email gift goes and is exported as it is filtered", async ({ page }, testInfo) => {
+    const asked: string[] = [];
+    await page.route(apiPath(`${PROJECT}/offline/respondents/export`), (route) => {
+        asked.push(new URL(route.request().url()).search);
+        return route.fulfill({ body: "xlsx" });
+    });
+    await page.goto(`${PROJECT}/gifts`);
+    const byEmail = page.getByRole("row").filter({ hasText: "INS-48231" });
+    await expect(byEmail).toContainText("by email");
+    await expect(byEmail).toContainText("resp3@gmail.com");
+    // The address is stored for this one too, but the gift goes by QR code.
+    await expect(page.getByText("resp0@gmail.com")).toHaveCount(0);
+    await capture(page, testInfo, "gifts-email", { fullPage: false });
+
+    const all = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export Excel" }).click();
+    expect((await all).suggestedFilename()).toBe("gift_recipients_VN2604_2026-11-02.xlsx");
+
+    await page.getByRole("tab", { name: /^Sent/ }).click();
+    // The list follows a moment after the typing.
+    const filtered = page.waitForResponse((response) => response.url().includes("searchTerm=0912"));
+    await page.getByPlaceholder("Search phone number").fill("0912");
+    await filtered;
+    const sent = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export Excel" }).click();
+    expect((await sent).suggestedFilename()).toBe("gift_recipients_sent_VN2604_2026-11-02.xlsx");
+    expect(asked).toEqual(["", "?searchTerm=0912&status=success"]);
+});
+
+test("an export that fails says why", async ({ page, consoleErrors }) => {
+    await page.route(apiPath(`${PROJECT}/offline/respondents/export`), (route) => route.fulfill({ status: 500, json: { message: "Out of memory" } }));
+    await page.goto(`${PROJECT}/gifts`);
+    await page.getByRole("button", { name: "Export Excel" }).click();
+    await expect(page.getByText("Export failed: Out of memory")).toBeVisible();
+    consoleErrors.length = 0;
+});
+
 test("a gift is sent the way the file says and its QR code can be shown", async ({ page, context }, testInfo) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     let row = { ...respondents[0], respondent_id: "GIFT-0001", employee_id: null, employee_name: null, province_name: null, price_level: 100000 };

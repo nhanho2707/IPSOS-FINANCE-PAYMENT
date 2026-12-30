@@ -15,11 +15,16 @@ abstract class StreamedXlsxExport
 
     abstract public function map($row): array;
 
+    protected function sheetName(): string
+    {
+        return 'Transactions';
+    }
+
     public function download(string $fileName): BinaryFileResponse
     {
         $path = tempnam(sys_get_temp_dir(), 'export_');
 
-        (new XlsxStreamWriter())->write($path, $this->headings(), $this->rows());
+        (new XlsxStreamWriter())->write($path, $this->headings(), $this->rows(), $this->sheetName());
 
         return response()
             ->download($path, $fileName, [

@@ -451,10 +451,10 @@ class TransactionController extends Controller
         $validated = $request->validated();
         $path = tempnam(sys_get_temp_dir(), 'export_');
 
-        (new XlsxStreamWriter())->write($path, $statistics->exportHeadings(), $statistics->exportRows((int) $projectId, $validated, $validated));
+        (new XlsxStreamWriter())->write($path, $statistics->exportHeadings(), $statistics->exportRows((int) $projectId, $validated, $validated), 'Interviews');
 
         return response()
-            ->download($path, 'interviews.xlsx', [
+            ->download($path, 'interviews_' . now()->format('Y-m-d') . '.xlsx', [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ])
             ->deleteFileAfterSend();

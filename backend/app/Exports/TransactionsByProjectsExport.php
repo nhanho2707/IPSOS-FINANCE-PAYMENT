@@ -74,9 +74,16 @@ class TransactionsByProjectsExport extends StreamedXlsxExport
                     ->groupBy('project_respondent_id');
     }
 
+    protected function chosenRespondents(Builder $query): Builder
+    {
+        return $query
+            ->whereIn('pr.channel', ['vinnet', 'gotit', 'other', 'email'])
+            ->whereIn('pr.project_id', $this->projectIds);
+    }
+
     public function query(): Builder
     {
-        return DB::table('project_respondents as pr')
+        return $this->chosenRespondents(DB::table('project_respondents as pr'))
                     ->leftJoin('projects as p', 'p.id', '=', 'pr.project_id')
                     ->join('project_details as pd', 'pd.project_id', '=', 'p.id')
                     ->leftJoin('provinces as pv', 'pv.id', '=', 'pr.province_id')
@@ -87,13 +94,6 @@ class TransactionsByProjectsExport extends StreamedXlsxExport
                     ->leftJoinSub($this->gotitTransactions(), 'gt', function($join){
                         $join->on('gt.project_respondent_id', '=', 'pr.id');
                     })
-                    ->whereIn('pr.channel', [
-                        'vinnet',
-                        'gotit',
-                        'other',
-                        'email'
-                    ])
-                    ->whereIn('pr.project_id', $this->projectIds)
                     ->orderBy('pr.id')
                     ->select([
                         'pd.symphony',

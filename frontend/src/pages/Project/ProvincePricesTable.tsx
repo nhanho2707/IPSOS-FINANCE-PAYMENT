@@ -12,6 +12,7 @@ import ResourceTable from "../../components/Table/ResourceTable";
 import RowActions from "../../components/Table/RowActions";
 import FormDialog from "../../components/Dialogs/FormDialog";
 import EmptyState from "../../components/EmptyState";
+import { exportFileName, projectScope } from "../../utils/exportFile";
 import { formatMoney, formatNumber } from "../../utils/format";
 import ConfirmDialog from "../../components/Dialogs/ConfirmDialog";
 import { ColumnFormat, DEFAULT_ROWS_PER_PAGE } from "../../config/ColumnConfig";
@@ -92,10 +93,11 @@ const parseAmount = (value: unknown): number | null => {
 
 type Props = {
     projectId: number;
+    projectCode?: string;
     canEdit: boolean;
 };
 
-const ProvincePricesTable = ({ projectId, canEdit }: Props) => {
+const ProvincePricesTable = ({ projectId, projectCode, canEdit }: Props) => {
     const { t } = useTranslation();
     const [rows, setRows] = useState<PriceRow[]>([]);
     const [page, setPage] = useState(0);
@@ -246,7 +248,7 @@ const ProvincePricesTable = ({ projectId, canEdit }: Props) => {
         const worksheet = XLSX.utils.aoa_to_sheet([EXCEL_HEADERS, ...sheetRows]);
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, "Province Prices");
-        XLSX.writeFile(workbook, `province_prices_${projectId}.xlsx`);
+        XLSX.writeFile(workbook, exportFileName("gift_prices", { scope: projectScope({ id: projectId, internal_code: projectCode }) }));
     };
 
     const parseImportRows = (sheetRows: unknown[][]): { items: PriceImportItem[]; errors: string[] } => {

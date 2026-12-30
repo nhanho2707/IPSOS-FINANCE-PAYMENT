@@ -106,6 +106,10 @@
         "importFailed": "Import failed.",
         "load": "Failed to fetch respondents"
     },
+    "export": {
+        "button": "Export Excel",
+        "failed": "Export failed: {{error}}"
+    },
     "delivery": {
         "sms": "by SMS",
         "qr": "by QR code",

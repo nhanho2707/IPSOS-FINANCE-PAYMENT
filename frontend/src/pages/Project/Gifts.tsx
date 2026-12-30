@@ -28,12 +28,16 @@ import { useToast } from "../../contexts/ToastContext";
 import { formatDateTime, formatMoney, formatNumber, formatPhone, formatStatus } from "../../utils/format";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "../../i18n/i18n";
+import { exportFileName, projectScope } from "../../utils/exportFile";
 
 const MAX_FAILURES_SHOWN = 30;
 
 const GIFT_STATUSES: GiftStatus[] = ["pending", "success", "failed", "refused"];
 
 const GIFT_TAB_VALUES: (GiftStatus | "all")[] = ["all", ...GIFT_STATUSES];
+
+// File names stay English in both languages, with the words of the tabs.
+const EXPORT_STATUS_NAMES: Record<GiftStatus, string> = { pending: "pending", success: "sent", failed: "failed", refused: "refused" };
 
 const giftStatusLabel = (status: GiftStatus): string => i18n.t(`gifts.status.${status}`);
 
@@ -111,13 +115,13 @@ const ImportResultBanner: React.FC<{ result: OfflineImportResult; onClose: () =>
 };
 
 const Gifts: React.FC = () => {
-    const { projectId } = useProjectContext();
+    const { projectId, project } = useProjectContext();
     const { showToast } = useToast();
     const { t } = useTranslation();
 
     const { openDialog, closeDialog, dialogProps } = useDialog();
 
-    const { offineProjectRespondents, removeProjectRespondent, addRespondent, updateRespondent, offlineTransactionSending, bulkOfflineTransactionSending, fetchAllPendingProjectRespondents, importOfflineProjectRespondents, loading: loadingOfflineProjectRespondents, error: errorOfflineProjectRespondents, message: messageOfflineProjectRespondents, page, rowsPerPage, searchTerm, total, setSearchTerm, setPage, setRowsPerPage, statusFilter, setStatusFilter, statusCounts, qrEnabled } = useOfflineProjectRespondents(projectId);
+    const { offineProjectRespondents, removeProjectRespondent, addRespondent, updateRespondent, offlineTransactionSending, bulkOfflineTransactionSending, fetchAllPendingProjectRespondents, importOfflineProjectRespondents, loading: loadingOfflineProjectRespondents, error: errorOfflineProjectRespondents, message: messageOfflineProjectRespondents, page, rowsPerPage, searchTerm, total, setSearchTerm, setPage, setRowsPerPage, statusFilter, setStatusFilter, statusCounts, qrEnabled, exportRespondents } = useOfflineProjectRespondents(projectId);
     const [ loadingRowId, setLoadingRowId ] = useState<string | null>(null);
 
     const [ selectedRows, setSelectedRows ] = useState<Record<number, OfflineProjectRespondentData>>({});
@@ -126,6 +130,7 @@ const Gifts: React.FC = () => {
     const [ bulkOutcome, setBulkOutcome ] = useState<BulkSendOutcome | null>(null);
     const [ importOutcome, setImportOutcome ] = useState<OfflineImportResult | null>(null);
     const [ qrRow, setQrRow ] = useState<OfflineProjectRespondentData | null>(null);
+    const [ exporting, setExporting ] = useState(false);
     const [ historyOpen, setHistoryOpen ] = useState(false);
     const [ formOpen, setFormOpen ] = useState(false);
     const [ editing, setEditing ] = useState<OfflineProjectRespondentData | null>(null);
@@ -398,12 +403,15 @@ const Gifts: React.FC = () => {
             label: t("gifts.columns.channel"),
             name: "channel",
             type: "string",
-            width: 96,
+            flex: 1.4,
             renderCell: (row: OfflineProjectRespondentData) => (
-                <Box>
+                <Box sx={{ minWidth: 0 }}>
                     <ProviderBadge provider={row.channel} />
                     {row.delivery_method && (
                         <Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>{t(`gifts.delivery.${row.delivery_method}`)}</Typography>
+                    )}
+                    {row.delivery_method === "email" && row.email && (
+                        <Typography variant="body2" noWrap title={row.email}>{row.email}</Typography>
                     )}
                 </Box>
             )
@@ -573,6 +581,18 @@ const Gifts: React.FC = () => {
         XLSX.writeFile(book, "gift_import_sample.xlsx");
     };
 
+    const handleExport = async () => {
+        const list = statusFilter === "all" ? "gift_recipients" : `gift_recipients_${EXPORT_STATUS_NAMES[statusFilter]}`;
+        setExporting(true);
+        try {
+            await exportRespondents(exportFileName(list, { scope: projectScope({ id: projectId, internal_code: project?.internal_code }) }));
+        } catch (error) {
+            showToast(t("gifts.export.failed", { error: error instanceof Error ? error.message : String(error) }), "error");
+        } finally {
+            setExporting(false);
+        }
+    };
+
     const openImport = () => fileInputRef.current?.click();
 
     const selectedTotal = Object.values(selectedRows).reduce((sum, row) => sum + (Number(row.price_level) || 0), 0);
@@ -685,6 +705,9 @@ const Gifts: React.FC = () => {
                 }}
                 toolbarActions={selectedCount === 0 && !bulkSending && (
                     <>
+                        <Button size="small" color="inherit" startIcon={<FileDownloadOutlined />} loading={exporting} loadingPosition="start" disabled={total === 0} onClick={handleExport}>
+                            {t("gifts.export.button")}
+                        </Button>
                         <Button size="small" color="inherit" startIcon={<HistoryOutlined />} onClick={() => setHistoryOpen(true)}>
                             {t("gifts.qrHistory.button")}
                         </Button>

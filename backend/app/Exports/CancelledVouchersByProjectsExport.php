@@ -21,6 +21,11 @@ class CancelledVouchersByProjectsExport extends TransactionsByProjectsExport
         return $this->gotitVouchers()->where('voucher_status', 'like', ProjectGotItVoucherTransaction::CANCELLED_PATTERN);
     }
 
+    protected function sheetName(): string
+    {
+        return 'Cancelled vouchers';
+    }
+
     public function query(): Builder
     {
         return parent::query()->whereNotNull('gt.project_respondent_id');

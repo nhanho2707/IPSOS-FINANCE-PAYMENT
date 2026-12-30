@@ -18,6 +18,11 @@ class CancelledVouchersExport extends TransactionsExport
         parent::__construct($fromDate, $toDate, $userName, $vinnetService);
     }
 
+    protected function sheetName(): string
+    {
+        return 'Cancelled vouchers';
+    }
+
     protected function transactions(): Builder
     {
         return $this->gotitVouchers()

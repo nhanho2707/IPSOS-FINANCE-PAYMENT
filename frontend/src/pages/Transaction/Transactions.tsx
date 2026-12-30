@@ -9,7 +9,6 @@ import DateRangeField from "../../components/DateRangeField";
 import { useToast } from "../../contexts/ToastContext";
 import React, { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import axios from "axios";
 import { ApiConfig } from "../../config/ApiConfig";
 import { useGotItAccount } from "../../hook/useGotItAccount";
 import { useTransactionStatistics } from "../../hook/useTransactionStatistics";
@@ -28,6 +27,7 @@ import TrendChart from "../../components/Statistics/TrendChart";
 import { ChartEmpty } from "../../components/Statistics/chartKit";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n/i18n";
+import { downloadExport, exportFileName, projectScope } from "../../utils/exportFile";
 import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import DetailDrawer from "../../components/DetailDrawer";
 import ReusableTable from "../../components/Table/ReusableTable";
@@ -226,7 +226,6 @@ const Transactions = () => {
         return next;
     }, { replace: true });
 
-    const token = localStorage.getItem("authToken");
 
     const openDepositDialog = () => {
         setAmount("");
@@ -359,51 +358,15 @@ const Transactions = () => {
     const depositAmount = Number(amount);
     const isDepositInvalid = !amount || !Number.isFinite(depositAmount) || depositAmount <= 0;
 
-    const saveBlob = (data: Blob, fileName: string) => {
-        const url = window.URL.createObjectURL(new Blob([data]));
-        const link = document.createElement("a");
-
-        link.href = url;
-        link.setAttribute("download", fileName);
-
-        document.body.appendChild(link);
-        link.click();
-
-        link.remove();
-        window.URL.revokeObjectURL(url);
-    }
-
-    // With responseType 'blob' the server's JSON error arrives as a Blob and has to be read back as text.
-    const getExportErrorMessage = async (error: unknown): Promise<string> => {
-        if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
-            try {
-                const body = JSON.parse(await error.response.data.text());
-                return body.message || error.message;
-            } catch {
-                return error.message;
-            }
-        }
-
-        return error instanceof Error ? error.message : String(error);
-    }
-
     const runExport = async (kind: ExportKind, url: string, params: Record<string, string | number[]>, fileName: string) => {
         try {
             setExporting(kind);
             setExportError("");
 
-            const response = await axios.get(url, {
-                params,
-                responseType: 'blob',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            });
-
-            saveBlob(response.data, fileName);
+            await downloadExport(url, params, fileName);
         } catch(error) {
             console.error("Export failed", error);
-            setExportError(t("finance.export.failed", { error: await getExportErrorMessage(error) }));
+            setExportError(t("finance.export.failed", { error: error instanceof Error ? error.message : String(error) }));
         } finally {
             setExporting(null);
         }
@@ -419,7 +382,7 @@ const Transactions = () => {
                 from_date: fromDate.startOf('day').format('YYYY-MM-DD HH:mm:ss'),
                 to_date: toDate.endOf('day').format('YYYY-MM-DD HH:mm:ss'),
             },
-            `${cancelledOnly ? "cancelled_vouchers" : "transactions"}_${fromDate.format("YYYYMMDD")}_to_${toDate.format("YYYYMMDD")}.xlsx`,
+            exportFileName(cancelledOnly ? "cancelled_vouchers" : "transactions", { from: fromDate.format("YYYY-MM-DD"), to: toDate.format("YYYY-MM-DD") }),
         );
     }
 
@@ -427,11 +390,13 @@ const Transactions = () => {
         cancelledOnly ? "projectCancelled" : "project",
         cancelledOnly ? ApiConfig.functions.exportCancelledVouchers : ApiConfig.functions.exportTransactionsByProjecs,
         { project_ids: selectedProjects.flatMap((p) => p.id ?? []) },
-        cancelledOnly ? "cancelled_vouchers_by_project.xlsx" : "transactions.xlsx",
+        exportFileName(cancelledOnly ? "cancelled_vouchers" : "transactions", {
+            scope: selectedProjects.length === 1 ? projectScope(selectedProjects[0]) : `${selectedProjects.length}-projects`,
+        }),
     );
 
     const exportAllCancelled = () => runExport(
-        "allCancelled", ApiConfig.functions.exportCancelledVouchers, {}, `cancelled_vouchers_${dayjs().format("YYYYMMDD")}.xlsx`,
+        "allCancelled", ApiConfig.functions.exportCancelledVouchers, {}, exportFileName("cancelled_vouchers", { scope: "all" }),
     );
 
     // One export at a time: each one may take the server a while.
@@ -549,6 +514,7 @@ const Transactions = () => {
             {tab === "analysis" && (
                 <TransactionStatisticsPanel
                     projectId={statsProject?.id ?? 0}
+                    projectCode={statsProject?.internal_code}
                     defaultDays={RECENT_SPEND_DAYS}
                     onSelectProject={(projectId) => setStatsProject((data.projects || []).find((project: ProjectData) => project.id === projectId) ?? null)}
                     leading={

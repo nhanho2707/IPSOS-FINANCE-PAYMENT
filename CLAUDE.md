@@ -173,6 +173,7 @@ const [actionState, setActionState] = useState<ActionState>({
 ## Quotations
 
 - `QuotationWorkflow` is the only place that changes a quotation. Steps (submit, FM confirm, approve, withdraw) are declared in `STEPS` with their roles and status moves; each one locks the row, checks it and writes a `quotation_events` row. Do not update `status` anywhere else. A refused step throws `QuotationException` (JSON answer with its status). A step the version is no longer in the right status for answers 409, not 403: the frontend sends every 403 to the error page.
+- The internal code is shared with Project settings. Changing it there (`QuotationWorkflow::followProjectCode`) writes it into every version not approved yet, with a `code_changed` event; an approved version shows and copies the project's current code (`Quotation::currentData()`) while the approved one stays stored. A code typed in a draft still reaches the project on approval only; the page warns while the two differ.
 - New versions start through `Quotation::startVersion()`, which numbers them under a project lock (`project_id` + `version` is unique).
 - Whoever created a version cannot approve it. The project's code, name, platform and objectives are taken from the quotation on approval, never from a draft: survey links look a project up by code and name. Operations and estimated cost are locked once approved.
 - Feedback is one row per comment in `quotation_feedbacks`; the old JSON column `quotations.feedbacks` is only kept as a backup.
@@ -209,10 +210,12 @@ const [actionState, setActionState] = useState<ActionState>({
 - Only a waiting respondent can be deleted: their transactions go with them, and a paid gift must stay on record.
 
 ### Voucher QR codes
+- Switched off for now: `VOUCHER_QR_ENABLED` (default false) decides whether codes can be opened, whether `qr` can be chosen or imported on the Gifts page, and whether a waiting `qr` gift is bought (`status_code` 910). The page reads it from `meta.qr_enabled`. The history stays available, and gifts from survey links are not affected.
 - `VoucherQrAccess::open()` is the only way for staff to get a voucher link. It writes a `voucher_qr_views` row before the code is given (no row, no code), under a lock per account. Never return a link or code from another endpoint, and never store one in that table.
 - One account can open 20 different vouchers in 10 minutes and 100 a day (`VOUCHER_QR_PER_10_MINUTES`, `VOUCHER_QR_PER_DAY`); a voucher counts once, when the account first opens it. Refused with 429 and recorded as `blocked`.
 - A voucher somebody opened before needs a reason, except for the same person within 15 minutes. Without one the answer is 422 with the earlier openings.
 - Reaching a limit tells the other Admins (`voucher_qr_limit`, one unread notification per account). It opens `gifts?qr_by={user}`, the history of that person in all projects, where the order codes can be copied for GotIt and for "Find by list" on the GotIt vouchers tab.
+- IP addresses are no longer recorded or shown; the column `ip_address` only holds values of older rows.
 - The rows are never changed or deleted, and foreign keys keep a voucher that was opened from being deleted.
 
 ### Interview and gift statistics

@@ -218,7 +218,21 @@ test("the researcher answers feedback and reads the history", async ({ page }, t
     await page.getByRole("tab", { name: "History" }).click();
     await expect(page.getByText("Huong Pham gave feedback on Khu vực thực hiện (version 3)")).toBeVisible();
     await expect(page.getByText("“Bổ sung Đà Nẵng”")).toBeVisible();
+    await expect(page.getByText("Nhan Ho changed the internal code in version 3 from 2026-0412 to VN2604 in the project settings")).toBeVisible();
     await capture(page, testInfo, "quotation-history", { fullPage: false });
+});
+
+test("a version with another internal code than the project says so until it is approved", async ({ page }, testInfo) => {
+    const quotation_data = { ...submitted.quotation_data, project_information: { project_name: "VINAMILK_BHT_Q4", internal_code: "2026-0412" } };
+    await serveVersions(page, [{ quotation_data }, { id: 1, version: 1, status: "approved", quotation_data }]);
+    await open(page, "Researcher");
+
+    const warning = page.getByText("This version has internal code 2026-0412, but the project has VN2604.");
+    await expect(warning).toBeVisible();
+    await capture(page, testInfo, "quotation-other-code", { fullPage: false });
+    await page.goto(`${PROJECT}/quotation?version=1`);
+    await expect(section(page, "Thông tin dự án")).toBeVisible();
+    await expect(warning).toHaveCount(0);
 });
 
 test("the Field Manager writes feedback for a section and confirms once it is answered", async ({ page }) => {

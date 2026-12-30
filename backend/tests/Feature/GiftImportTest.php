@@ -33,6 +33,7 @@ class GiftImportTest extends TestCase
             'database.default' => 'sqlite',
             'database.connections.sqlite.database' => ':memory:',
             'mail.default' => 'smtp',
+            'voucher_qr.enabled' => true,
         ]);
         DB::purge('sqlite');
         Mail::fake();
@@ -205,6 +206,34 @@ class GiftImportTest extends TestCase
         $this->postJson("/api/project-management/projects/2/offline/respondents/{$id}/voucher-qr")->assertNotFound();
         Sanctum::actingAs(User::findOrFail(2));
         $this->postJson($qr)->assertForbidden();
+    }
+
+    public function test_switched_off_no_qr_code_is_shown_and_no_gift_is_bought_for_one(): void
+    {
+        $this->gotitSells(100000);
+        $row = ['phone_number' => '0903412887', 'price_level' => '100000', 'channel' => 'gotit', 'delivery_method' => 'qr'];
+        $this->import([$row, ['phone_number' => '0912556201'] + $row])->assertOk();
+        $this->send('gotit', 'qr')->assertOk();
+        $list = fn () => $this->getJson('/api/project-management/projects/1/offline/respondents/show')->assertOk()->json();
+        [$waiting, $sent] = [collect($list()['data'])->firstWhere('status', 'pending'), collect($list()['data'])->firstWhere('status', 'success')];
+        $this->assertTrue($sent['can_show_qr']);
+
+        config(['voucher_qr.enabled' => false]);
+
+        $this->assertFalse($list()['meta']['qr_enabled']);
+        $this->assertSame([false, false], array_column($list()['data'], 'can_show_qr'));
+        $this->postJson("/api/project-management/projects/1/offline/respondents/{$sent['id']}/voucher-qr")->assertNotFound();
+        $errors = $this->import([['phone_number' => '0911111111'] + $row])->assertUnprocessable()->json('errors');
+        $this->assertSame(['QR_DISABLED'], array_column($errors, 'type'));
+
+        $bought = DB::table('project_gotit_voucher_transactions')->count();
+        $send = fn () => $this->postJson('/api/project-management/gotit/transaction', [
+            'token' => $waiting['token'], 'service_type' => 'voucher', 'service_code' => 'x', 'phone_number' => $waiting['phone_number'],
+            'provider' => 'gotit', 'delivery_method' => 'qr', 'mode' => 'offline',
+        ]);
+        $send()->assertConflict()->assertJson(['status_code' => 910]);
+        $this->assertSame($bought, DB::table('project_gotit_voucher_transactions')->count());
+        $this->assertSame('pending', collect($list()['data'])->firstWhere('id', $waiting['id'])['status']);
     }
 
     public function test_a_gotit_voucher_is_sent_by_email_and_a_failed_email_can_be_recovered(): void

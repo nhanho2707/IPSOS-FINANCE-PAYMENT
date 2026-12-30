@@ -29,6 +29,7 @@ use App\Http\Requests\ProjectIndexRequest;
 use App\Http\Requests\StoreProjectVinnetTokenRequest;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\CloneProjectRequest;
+use App\Http\Requests\UpdateProjectInfoRequest;
 use App\Http\Requests\UpdateProjectRequest;
 use App\Http\Requests\UpdateProjectStatusRequest;
 use App\Http\Requests\UpdateProjectDisabledRequest;
@@ -39,6 +40,7 @@ use App\Http\Requests\ImportProjectPricesRequest;
 use App\Http\Requests\DeleteProjectPriceRequest;
 use App\Services\ProjectRespondentTokenService;
 use App\Services\ProjectCloneService;
+use App\Services\QuotationWorkflow;
 use Carbon\Carbon;
 
 class ProjectController extends Controller
@@ -385,7 +387,7 @@ class ProjectController extends Controller
         ], Response::HTTP_CREATED);
     }
 
-    public function update(UpdateProjectRequest $request, $projectId): JsonResponse
+    public function update(UpdateProjectRequest $request, $projectId, QuotationWorkflow $quotations): JsonResponse
     {
         try
         {
@@ -427,6 +429,11 @@ class ProjectController extends Controller
 
             try
             {
+                if($project->internal_code !== $validatedRequest['internal_code'])
+                {
+                    $quotations->followProjectCode($project, $validatedRequest['internal_code'], $user);
+                }
+
                 //Update project basic information
                 $project->update($request->only([
                     'internal_code',
@@ -517,52 +524,34 @@ class ProjectController extends Controller
         }
     }
 
-    public function updateProjectInfo(Request $request, $projectId)
+    public function updateProjectInfo(UpdateProjectInfoRequest $request, int $projectId, QuotationWorkflow $quotations): JsonResponse
     {
-        try
-        {
-            $request->validate([
-                'internal_code' => 'required|string',
-                'project_name'  => 'required|string',
-                'symphony'      => 'nullable|string',
-            ]);
+        $project = Project::find($projectId);
 
-            //Retrieve the project by its id
-            try
-            {
-                $project = Project::findOrFail($projectId);
+        if (!$project) {
+            return response()->json(['status_code' => 404, 'message' => 'The project not found'], 404);
+        }
 
-            } catch(\Exception $e){
-                Log::error('The project not found: ' . $e->getMessage());
-                return response()->json([
-                    'status_code' => Response::HTTP_NOT_FOUND, //404
-                    'message' => 'The project not found'
-                ], Response::HTTP_NOT_FOUND);
+        $info = $request->validated();
+
+        DB::transaction(function () use ($project, $info, $request, $quotations) {
+            if ($project->internal_code !== $info['internal_code']) {
+                $quotations->followProjectCode($project, $info['internal_code'], $request->user());
             }
 
-            $project->update([
-                'internal_code' => $request->internal_code,
-                'project_name'  => $request->project_name,
-            ]);
+            $project->update(['internal_code' => $info['internal_code'], 'project_name' => $info['project_name']]);
+            $project->projectDetails()->updateOrCreate(['project_id' => $project->id], ['symphony' => $info['symphony'] ?? null]);
+        });
 
-            $project->projectDetails()->updateOrCreate(
-                ['project_id' => $project->id],
-                ['symphony'   => $request->symphony]
-            );
+        // Both lists show the code and the name.
+        Cache::forget('metadata_projects');
+        Cache::forget('cati.projects');
 
-            return response()->json([
-                'status_code' => 200,
-                'message' => 'The project updated successfully.',
-                'data' => new ProjectResource($project) 
-            ]);
-
-        }catch(\Exception $e){
-            Log::error('The project updating failed: ' . $e->getMessage());
-            return response()->json([
-                'status_code' => 400,
-                'error' => 'The project updating failed: ' . $e->getMessage()
-            ]);
-        }
+        return response()->json([
+            'status_code' => 200,
+            'message' => 'The project updated successfully.',
+            'data' => new ProjectResource($project)
+        ]);
     }
 
     public function updateStatus(UpdateProjectStatusRequest $request, $projectId)

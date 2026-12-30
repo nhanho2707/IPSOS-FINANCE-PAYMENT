@@ -58,7 +58,7 @@ class VoucherQrViewController extends Controller
             return response()->json(['status_code' => 404, 'message' => 'Đáp viên này không có voucher để hiện mã QR.'], 404);
         }
 
-        $view = $this->access->open($respondent, $request->user(), $request->ip(), $request->validated('reason'));
+        $view = $this->access->open($respondent, $request->user(), $request->validated('reason'));
         $voucher = $view->voucher;
 
         return response()->json([

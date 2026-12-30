@@ -264,7 +264,9 @@ test.describe("admin", () => {
     test("settings edit dialog", async ({ page }) => {
         await page.goto(`${PROJECT}/settings`);
         await page.getByRole("button", { name: "Edit" }).click();
-        await expect(page.getByRole("dialog", { name: "Edit project information" })).toBeVisible();
+        const dialog = page.getByRole("dialog", { name: "Edit project information" });
+        await expect(dialog.getByLabel("Internal code")).toHaveValue("VN2604");
+        await expect(dialog).toContainText("Also changes the code in this project’s quotations.");
     });
 
     test("sample size and gift prices are edited in place", async ({ page }, testInfo) => {

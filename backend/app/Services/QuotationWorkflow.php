@@ -98,7 +98,7 @@ class QuotationWorkflow
 
         $source = $this->find($projectId, $quotationId);
 
-        return Quotation::startVersion($source->project, $source->data ?? [], $user->id, $source);
+        return Quotation::startVersion($source->project, $source->currentData(), $user->id, $source);
     }
 
     public function submit(int $projectId, int $quotationId, User $user): Quotation
@@ -230,6 +230,27 @@ class QuotationWorkflow
 
             return $quotation->load('operations');
         });
+    }
+
+    /**
+     * The code was changed in the project settings: the versions that are not approved yet take it over, otherwise
+     * approving one of them would bring the old code back. Call it in the transaction that changes the project.
+     */
+    public function followProjectCode(Project $project, string $code, User $user): void
+    {
+        $open = $project->quotations()->where('status', '!=', Quotation::STATUS_APPROVED)->lockForUpdate()->get();
+
+        foreach ($open as $quotation) {
+            $data = $quotation->data ?? [];
+            $from = QuotationTemplateService::sectionValue($data, 'project_information', 'internal_code');
+
+            if ($from === $code) {
+                continue;
+            }
+
+            $quotation->update(['data' => QuotationTemplateService::withSectionValue($data, 'project_information', 'internal_code', $code)]);
+            $quotation->recordEvent('code_changed', $user->id, ['data' => ['from_code' => $from, 'to_code' => $code]]);
+        }
     }
 
     private function step(string $name, int $projectId, int $quotationId, User $user, ?string $note, \Closure $prepare): Quotation

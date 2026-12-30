@@ -38,7 +38,7 @@ type PageTab = "general" | "operations" | "cost";
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const Quotation: React.FC = () => {
-    const { projectId, refreshProject } = useProjectContext();
+    const { projectId, project, refreshProject } = useProjectContext();
     const [ searchParams ] = useSearchParams();
     const { user } = useAuth();
     const { showToast } = useToast();
@@ -384,6 +384,12 @@ const Quotation: React.FC = () => {
     const previous = compared && { version: compared.version, values: placeProjectValues(sections, compared.quotation_data) };
     const changeCount = previous ? sections.reduce((sum, section) => sum + countChanges(section, values, previous.values), 0) : 0;
 
+    // Settings and the open versions share one code; a version can still carry another one until it is approved.
+    const versionCode = String(asRecord(baseline.project_information).internal_code ?? baseline.internal_code ?? "").trim();
+    const otherCode = selectedVersion.status !== "approved" && project?.internal_code && versionCode && versionCode !== project.internal_code
+        ? { code: versionCode, projectCode: project.internal_code }
+        : null;
+
     const missingCount = isDraftStatus ? sections.reduce((sum, section) => sum + missingFields(section, values).length, 0) : 0;
     const requiredCount = sections.reduce((sum, section) => sum + countRequired(section, values), 0);
     const pendingCount = countPendingThreads(feedbacks);
@@ -512,6 +518,7 @@ const Quotation: React.FC = () => {
                     </Box>
 
                     <Box sx={{ minWidth: 0 }}>
+                        {otherCode && <Alert severity="warning" sx={{ mb: 1.5 }}>{t("quotation.document.otherCode", otherCode)}</Alert>}
                         {isEditing ? (
                             <>
                                 <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>

@@ -141,7 +141,7 @@ const Settings = () => {
             >
                 <Stack spacing={2}>
                     <TextField autoFocus required size="small" label={t("settings.name")} value={formData.project_name} onChange={update("project_name")} />
-                    <TextField size="small" label={t("settings.internalCode")} value={formData.internal_code} onChange={update("internal_code")} />
+                    <TextField size="small" label={t("settings.internalCode")} value={formData.internal_code} onChange={update("internal_code")} helperText={t("settings.internalCodeHint")} />
                     <TextField size="small" label={t("settings.symphony")} value={formData.symphony} onChange={update("symphony")} />
                 </Stack>
             </FormDialog>

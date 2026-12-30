@@ -10,7 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class QuotationVersionResource extends JsonResource
 {
-    public const RELATIONS = ['creator', 'submittor', 'fmConfirmer', 'approver', 'feedbackEntries'];
+    public const RELATIONS = ['project', 'creator', 'submittor', 'fmConfirmer', 'approver', 'feedbackEntries'];
 
     /**
      * @return array<string, mixed>
@@ -21,7 +21,7 @@ class QuotationVersionResource extends JsonResource
             'id' => $this->id,
             'version' => $this->version,
             'status' => $this->status,
-            'quotation_data' => $this->data,
+            'quotation_data' => $this->currentData(),
             'feedbacks' => (object) $this->feedbackEntries
                 ->groupBy('section')
                 ->map(fn ($thread) => $thread->map(fn (QuotationFeedback $entry) => $this->entry($entry))->values())

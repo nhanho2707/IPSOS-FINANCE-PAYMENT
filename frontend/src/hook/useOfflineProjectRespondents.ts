@@ -107,6 +107,9 @@ export function useOfflineProjectRespondents(projectId: number) {
     const [ statusFilter, setStatusFilter ] = useState<GiftStatus | "all">("all");
     const [ statusCounts, setStatusCounts ] = useState<GiftStatusCounts | null>(null);
 
+    // Whether the backend lets staff open and send voucher QR codes (VOUCHER_QR_ENABLED).
+    const [ qrEnabled, setQrEnabled ] = useState(false);
+
     const [ meta, setMeta ] = useState<any>(null);
     const [ total, setTotal ] = useState(0);
 
@@ -139,6 +142,7 @@ export function useOfflineProjectRespondents(projectId: number) {
             setMeta(response.data.meta);
             setTotal(response.data.meta.total);
             setStatusCounts(response.data.meta.status_counts ?? null);
+            setQrEnabled(response.data.meta.qr_enabled === true);
 
         }catch(error: any){
             setError(true);
@@ -394,6 +398,7 @@ export function useOfflineProjectRespondents(projectId: number) {
         setRowsPerPage,
         statusFilter,
         setStatusFilter,
-        statusCounts
+        statusCounts,
+        qrEnabled
     };
 }

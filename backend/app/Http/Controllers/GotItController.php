@@ -171,6 +171,15 @@ class GotItController extends Controller
 
             Log::info('Live Environment:');
 
+            // Bought now, the voucher could not be handed over: nobody can open its code. Surveys show the link themselves.
+            if($mode === 'offline' && $deliveryMethod === ProjectRespondent::DELIVERY_QR && !config('voucher_qr.enabled')){
+                return response()->json([
+                    'status_code' => 910,
+                    'message' => ProjectRespondent::ERROR_QR_DISABLED,
+                    'error' => ProjectRespondent::ERROR_QR_DISABLED
+                ], 409);
+            }
+
             if($refusal = $this->refuseUnlessEmailCanBeSent($projectRespondent, $deliveryMethod, $validatedRequest['email'] ?? null)){
                 return $refusal;
             }

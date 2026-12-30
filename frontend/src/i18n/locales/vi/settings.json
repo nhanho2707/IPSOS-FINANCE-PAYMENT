@@ -3,6 +3,7 @@
     "edit": "Sửa",
     "name": "Tên dự án",
     "internalCode": "Mã nội bộ",
+    "internalCodeHint": "Mã trong các báo giá của dự án cũng đổi theo.",
     "symphony": "Symphony",
     "token": "Token",
     "pricesTitle": "Cỡ mẫu và giá quà",

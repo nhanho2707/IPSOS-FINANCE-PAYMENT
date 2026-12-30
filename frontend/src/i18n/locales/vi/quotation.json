@@ -173,6 +173,7 @@
         "hiddenEmpty_one": "{{n}} trường để trống đang được ẩn.",
         "hiddenEmpty_other": "{{n}} trường để trống đang được ẩn.",
         "showingEmpty": "Đang hiện cả trường để trống.",
+        "otherCode": "Phiên bản này có mã nội bộ {{code}}, còn dự án đang dùng {{projectCode}}. Khi duyệt phiên bản này, mã của dự án sẽ đổi thành {{code}}.",
         "showEmpty": "Hiện trường trống",
         "hideEmpty": "Ẩn trường trống"
     },
@@ -213,7 +214,8 @@
         "deleted": "xoá phiên bản {{version}}",
         "feedback_added": "góp ý nhóm {{section}} (phiên bản {{version}})",
         "feedback_answered": "phản hồi góp ý nhóm {{section}} (phiên bản {{version}})",
-        "renumbered": "Đổi thành phiên bản {{version}} do số cũ bị trùng"
+        "renumbered": "Đổi thành phiên bản {{version}} do số cũ bị trùng",
+        "code_changed": "đổi mã nội bộ trong phiên bản {{version}} từ {{oldCode}} thành {{newCode}} ở phần cài đặt dự án"
     },
     "saveBar": {
         "label": "Lưu thay đổi",

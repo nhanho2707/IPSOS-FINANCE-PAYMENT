@@ -3,7 +3,6 @@ export interface VoucherQrView {
     id: number;
     opened_by: string | null;
     opened_at: string | null;
-    ip_address: string | null;
     result: "shown" | "blocked";
     reason: string | null;
 }

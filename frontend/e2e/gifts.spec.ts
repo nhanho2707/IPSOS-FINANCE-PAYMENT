@@ -70,7 +70,7 @@ test("a gift is sent the way the file says and its QR code can be shown", async 
     let row = { ...respondents[0], respondent_id: "GIFT-0001", employee_id: null, employee_name: null, province_name: null, price_level: 100000 };
     let method = "";
     await page.route(apiPath(`${PROJECT}/offline/respondents/show`), (route) => route.fulfill({ json: {
-        data: [row], meta: { total: 1, last_page: 1, current_page: 1, status_counts: { pending: 1, success: 0, failed: 0, refused: 0 } },
+        data: [row], meta: { total: 1, last_page: 1, current_page: 1, status_counts: { pending: 1, success: 0, failed: 0, refused: 0 }, qr_enabled: true },
     } }));
     await page.route(apiPath("/project-management/gotit/transaction"), (route) => {
         method = route.request().postDataJSON().delivery_method;
@@ -104,6 +104,9 @@ test("a gift is sent the way the file says and its QR code can be shown", async 
 
 test("respondents are added by hand one after the other", async ({ page, consoleErrors }, testInfo) => {
     const sent: Record<string, string>[] = [];
+    await page.route(apiPath(`${PROJECT}/offline/respondents/show`), (route) => route.fulfill({ json: {
+        data: respondents, meta: { total: 10, last_page: 1, current_page: 1, qr_enabled: true },
+    } }));
     await page.route(apiPath(`${PROJECT}/offline/respondents/store`), (route) => {
         const [row] = route.request().postDataJSON().project_respondents;
         sent.push(row);
@@ -151,7 +154,7 @@ test("respondents are added by hand one after the other", async ({ page, console
 test("a waiting gift is edited, also when it was selected", async ({ page }, testInfo) => {
     let row = { ...respondents[0] };
     await page.route(apiPath(`${PROJECT}/offline/respondents/show`), (route) => route.fulfill({ json: {
-        data: [row, respondents[2]], meta: { total: 2, last_page: 1, current_page: 1, status_counts: { pending: 1, success: 1, failed: 0, refused: 0 } },
+        data: [row, respondents[2]], meta: { total: 2, last_page: 1, current_page: 1, status_counts: { pending: 1, success: 1, failed: 0, refused: 0 }, qr_enabled: true },
     } }));
     let sent: Record<string, string> = {};
     await page.route(apiPath(`${PROJECT}/offline/respondents/100`), (route) => {
@@ -181,10 +184,34 @@ test("a waiting gift is edited, also when it was selected", async ({ page }, tes
     await expect(page.getByRole("menuitem", { name: "Edit gift" })).toHaveCount(0);
 });
 
+test("while QR codes are switched off, no code is shown and none can be chosen", async ({ page }, testInfo) => {
+    let sent: Record<string, string> = {};
+    await page.route(apiPath(`${PROJECT}/offline/respondents/100`), (route) => {
+        sent = route.request().postDataJSON();
+        return route.fulfill({ json: { data: { ...respondents[0], delivery_method: sent.delivery_method } } });
+    });
+    await page.goto(`${PROJECT}/gifts`);
+    await expect(page.getByRole("row").filter({ hasText: "INS-48210" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "QR code", exact: true })).toHaveCount(0);
+
+    // This gift was waiting to be handed over as a QR code.
+    await page.getByRole("button", { name: "Actions for INS-48210" }).click();
+    await page.getByRole("menuitem", { name: "Edit gift" }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit gift of INS-48210" });
+    await expect(dialog.getByRole("combobox", { name: "Delivery" })).toHaveText("SMS");
+    await dialog.getByRole("combobox", { name: "Delivery" }).click();
+    await expect(page.getByRole("option")).toHaveText(["SMS", "Email"]);
+    await capture(page, testInfo, "gifts-qr-off", { fullPage: false });
+    await page.getByRole("option", { name: "SMS" }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    expect(sent.delivery_method).toBe("sms");
+});
+
 test("a code that was opened before needs a reason, and the limit of an account is explained", async ({ page, consoleErrors }, testInfo) => {
     const rows = respondents.slice(0, 2).map((row, i) => ({ ...row, respondent_id: `GIFT-000${i + 1}`, status: "success", can_show_qr: true, can_edit: false }));
     await page.route(apiPath(`${PROJECT}/offline/respondents/show`), (route) => route.fulfill({ json: {
-        data: rows, meta: { total: 2, last_page: 1, current_page: 1, status_counts: { pending: 0, success: 2, failed: 0, refused: 0 } },
+        data: rows, meta: { total: 2, last_page: 1, current_page: 1, status_counts: { pending: 0, success: 2, failed: 0, refused: 0 }, qr_enabled: true },
     } }));
     const earlier = { count: 12, latest: [qrViews[3], qrViews[5]] };
     const reasons: (string | undefined)[] = [];
@@ -205,7 +232,7 @@ test("a code that was opened before needs a reason, and the limit of an account 
     const show = dialog.getByRole("button", { name: "Show the code" });
     await expect(dialog).toContainText("Opened 12 times before");
     await expect(dialog.getByRole("listitem").first()).toContainText("Lan Tran");
-    await expect(dialog.getByRole("listitem").first()).toContainText("“Khách làm mất mã, gửi lại qua Zalo” · 10.12.4.87");
+    await expect(dialog.getByRole("listitem").first()).toContainText("“Khách làm mất mã, gửi lại qua Zalo”");
     await expect(dialog.getByRole("img")).toHaveCount(0);
     await expect(show).toBeDisabled();
     await dialog.getByLabel("Reason").fill("  ");

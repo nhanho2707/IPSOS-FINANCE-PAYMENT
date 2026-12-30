@@ -77,7 +77,7 @@ export interface QuotationEvent {
     to_status: string | null;
     user_name: string | null;
     note: string | null;
-    data: { from_version?: number; section?: string; status?: string } | null;
+    data: { from_version?: number; section?: string; status?: string; from_code?: string | null; to_code?: string } | null;
     created_at: string | null;
 }
 
